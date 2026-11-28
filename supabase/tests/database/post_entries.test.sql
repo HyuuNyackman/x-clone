@@ -46,10 +46,10 @@ select is(
   array[
     'TABLE(entry_id uuid, entry_created_at timestamp with time zone, reposted_by_id uuid, '
     'reposted_by_handle text, reposted_by_display_name text, id uuid, author_id uuid, body text, '
-    'reply_to uuid, quote_of uuid, created_at timestamp with time zone, handle text, display_name text, '
+    'reply_to uuid, quote_of uuid, is_quote boolean, created_at timestamp with time zone, handle text, display_name text, '
     'avatar_url text, reply_count integer, like_count integer, liked_by_me boolean, repost_count integer, '
     'reposted_by_me boolean, quoted_author_id uuid, quoted_handle text, quoted_display_name text, '
-    'quoted_avatar_url text, quoted_body text, quoted_created_at timestamp with time zone)'
+    'quoted_avatar_url text, quoted_body text, quoted_created_at timestamp with time zone, quoted_is_quote boolean)'
   ],
   '3 つの RPC はエントリの列を返す'
 );
