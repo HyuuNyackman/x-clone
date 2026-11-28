@@ -21,8 +21,20 @@ test('投稿するとタイムラインに出て、削除すると消える', as
   await page.reload();
   await expect(page.getByText(text)).toBeVisible();
 
+  // 確認で「キャンセル」を選ぶと、消えない
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await page.getByRole('button', { name: '投稿を削除' }).first().click();
+  await expect(page.getByText(text)).toBeVisible();
+
+  // 確認で「削除」(OK) を選ぶと、消える
+  let message = '';
+  page.once('dialog', (dialog) => {
+    message = dialog.message();
+    void dialog.accept();
+  });
   await page.getByRole('button', { name: '投稿を削除' }).first().click();
   await expect(page.getByText(text)).toHaveCount(0);
+  expect(message).toContain('この投稿を削除しますか');
   await page.reload();
   await expect(page.getByText(text)).toHaveCount(0);
 });

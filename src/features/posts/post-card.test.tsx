@@ -1,7 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { PostCard } from '@/features/posts/post-card';
 import type { Post } from '@/features/posts/posts-api';
+import { confirm } from '@/lib/confirm';
+
+jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
+const mockConfirm = jest.mocked(confirm);
 
 const post = (over: Partial<Post> = {}): Post => ({
   id: 'p1',
@@ -132,5 +136,43 @@ describe('PostCard のブックマークボタン', () => {
   it('onToggleBookmark がなければボタンを出さない', async () => {
     await render(<PostCard post={post()} canDelete={false} onDelete={jest.fn()} />);
     expect(screen.queryByRole('button', { name: 'ブックマーク' })).toBeNull();
+  });
+});
+
+describe('PostCard の削除ボタン', () => {
+  beforeEach(() => mockConfirm.mockReset());
+
+  it('押すと確認を出し、押しただけでは onDelete を呼ばない', async () => {
+    mockConfirm.mockReturnValue(new Promise(() => {}));
+    const onDelete = jest.fn();
+    await render(<PostCard post={post()} canDelete onDelete={onDelete} />);
+    await fireEvent.press(screen.getByRole('button', { name: '投稿を削除' }));
+    expect(mockConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'この投稿を削除しますか',
+        confirmLabel: '削除',
+        destructive: true,
+      }),
+    );
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('確認で「削除」を選ぶと、onDelete を 1 回呼ぶ', async () => {
+    mockConfirm.mockResolvedValue(true);
+    const onDelete = jest.fn();
+    await render(<PostCard post={post()} canDelete onDelete={onDelete} />);
+    await fireEvent.press(screen.getByRole('button', { name: '投稿を削除' }));
+    await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
+    expect(onDelete).toHaveBeenCalledWith('p1');
+  });
+
+  it('確認で「キャンセル」を選ぶと、onDelete を呼ばない', async () => {
+    mockConfirm.mockResolvedValue(false);
+    const onDelete = jest.fn();
+    await render(<PostCard post={post()} canDelete onDelete={onDelete} />);
+    await fireEvent.press(screen.getByRole('button', { name: '投稿を削除' }));
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(onDelete).not.toHaveBeenCalled();
   });
 });

@@ -117,32 +117,50 @@ export function useCreatePost() {
   });
 }
 
-// 自分の投稿を消す。押した瞬間にタイムラインから外し、失敗したら戻す。
+// 全ページから、ある投稿を外す。
+export function removePost<T extends { pages: TimelinePage[] }>(
+  data: T | undefined,
+  postId: string,
+): T | undefined {
+  if (!data) return data;
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      posts: page.posts.filter((post) => post.id !== postId),
+    })),
+  };
+}
+
+// 自分の投稿を消す。押した瞬間にタイムラインとプロフィールの投稿一覧から外し、失敗したら戻す。
 export function useDeletePost() {
   const queryClient = useQueryClient();
+  const userPostsPrefix = ['posts', 'user'] as const;
 
   return useMutation({
     mutationFn: deletePost,
     onMutate: async (postId) => {
-      await queryClient.cancelQueries({ queryKey: timelineKey });
-      const previous = queryClient.getQueriesData<TimelineData>({ queryKey: timelineKey });
-      queryClient.setQueriesData<TimelineData>(
-        { queryKey: timelineKey },
-        (old) =>
-          old && {
-            ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              posts: page.posts.filter((post) => post.id !== postId),
-            })),
-          },
-      );
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: timelineKey }),
+        queryClient.cancelQueries({ queryKey: userPostsPrefix }),
+      ]);
+      const previous = [
+        ...queryClient.getQueriesData<TimelineData>({ queryKey: timelineKey }),
+        ...queryClient.getQueriesData<TimelineData>({ queryKey: userPostsPrefix }),
+      ];
+      for (const queryKey of [timelineKey, userPostsPrefix]) {
+        queryClient.setQueriesData<TimelineData>({ queryKey }, (old) => removePost(old, postId));
+      }
       return { previous };
     },
     onError: (_error, _postId, context) => {
       for (const [key, data] of context?.previous ?? []) queryClient.setQueryData(key, data);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: timelineKey }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: timelineKey }),
+        queryClient.invalidateQueries({ queryKey: userPostsPrefix }),
+      ]),
   });
 }
 
