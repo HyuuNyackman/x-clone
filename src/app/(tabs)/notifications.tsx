@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { ErrorMessages } from '@/components/error-messages';
 import { Screen } from '@/components/screen';
 import { notificationMessage } from '@/features/notifications/notification-text';
 import type { AppNotification } from '@/features/notifications/notifications-api';
@@ -12,12 +13,14 @@ import {
   useNotifications,
   useUnreadCount,
 } from '@/features/notifications/use-notifications';
+import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
 
 export default function NotificationsScreen() {
   const notifications = useNotifications();
   const unread = useUnreadCount().data ?? 0;
   const markRead = useMarkRead();
   const markAllRead = useMarkAllRead();
+  const pullToRefresh = usePullToRefresh(() => notifications.refetch());
 
   const open = (n: AppNotification) => {
     if (!n.read) markRead.mutate(n.id);
@@ -44,16 +47,10 @@ export default function NotificationsScreen() {
           </Text>
         </Pressable>
       </View>
-      {notifications.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{notifications.error.message}</Text>
-      ) : null}
-      {markRead.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{markRead.error.message}</Text>
-      ) : null}
-      {markAllRead.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{markAllRead.error.message}</Text>
-      ) : null}
+      <ErrorMessages kind="load" errors={[notifications.error]} />
+      <ErrorMessages kind="action" errors={[markRead.error, markAllRead.error]} />
       <FlashList
+        testID="notifications-list"
         data={notifications.data ?? []}
         keyExtractor={(n) => n.id}
         renderItem={({ item }) => (
@@ -77,8 +74,8 @@ export default function NotificationsScreen() {
             ) : null}
           </Pressable>
         )}
-        refreshing={notifications.isRefetching}
-        onRefresh={() => void notifications.refetch()}
+        refreshing={pullToRefresh.refreshing}
+        onRefresh={pullToRefresh.onRefresh}
         ListEmptyComponent={
           <Text className="px-4 py-6 text-center text-muted">
             {notifications.isPending ? '読み込み中…' : '通知はまだありません'}

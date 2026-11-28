@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import BookmarksScreen from '@/app/(tabs)/bookmarks';
@@ -108,5 +108,37 @@ describe('ブックマーク画面', () => {
     await renderRouter(routes, { initialUrl: '/bookmarks' });
     fireEvent.press(screen.getAllByLabelText('ブックマークを解除')[0]);
     expect(toggle).toHaveBeenCalledWith({ postId: 'p1', bookmarked: false });
+  });
+
+  it('解除に失敗すると、操作の失敗として出す', async () => {
+    setup();
+    jest.mocked(useToggleBookmark).mockReturnValue({
+      mutate: toggle,
+      isError: true,
+      error: new Error('解除できませんでした'),
+    } as never);
+    await renderRouter(routes, { initialUrl: '/bookmarks' });
+    expect(screen.getByTestId('action-errors')).toHaveTextContent(/解除できませんでした/);
+    expect(screen.queryByTestId('load-errors')).not.toBeOnTheScreen();
+  });
+
+  it('裏の読み直しではインジケーターを出さず、引っぱったときだけ出す', async () => {
+    let finish: () => void = () => {};
+    const refetch = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    setup({ isRefetching: true, refetch });
+    await renderRouter(routes, { initialUrl: '/bookmarks' });
+    const control = () =>
+      screen.getByTestId('bookmarks-list').props.refreshControl.props as {
+        refreshing: boolean;
+        onRefresh: () => void;
+      };
+    expect(control().refreshing).toBe(false);
+
+    await act(async () => control().onRefresh());
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(control().refreshing).toBe(true);
+
+    await act(async () => finish());
+    expect(control().refreshing).toBe(false);
   });
 });

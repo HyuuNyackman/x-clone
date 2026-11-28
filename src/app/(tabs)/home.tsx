@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ErrorMessages } from '@/components/error-messages';
 import { Screen } from '@/components/screen';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { PostCard } from '@/features/posts/post-card';
@@ -19,6 +20,7 @@ import {
   useToggleLike,
   type TimelineTab,
 } from '@/features/posts/use-posts';
+import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
 
 const TABS: { key: TimelineTab; label: string }[] = [
   { key: 'recommended', label: 'おすすめ' },
@@ -39,6 +41,7 @@ export default function HomeScreen() {
   const authorIds = useMemo(() => authorIdsOf(posts), [posts]);
   const followingIds = useFollowingIds(authorIds).data;
   const followingSet = useMemo(() => new Set(followingIds ?? []), [followingIds]);
+  const pullToRefresh = usePullToRefresh(() => timeline.refetch());
 
   return (
     <Screen>
@@ -62,24 +65,13 @@ export default function HomeScreen() {
           </Pressable>
         ))}
       </View>
-      {timeline.isError ? (
-        <Text testID="timeline-error" className="px-4 py-3 text-sm text-danger">
-          {timeline.error.message}
-        </Text>
-      ) : null}
-      {toggleLike.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{toggleLike.error.message}</Text>
-      ) : null}
-      {toggleBookmark.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{toggleBookmark.error.message}</Text>
-      ) : null}
-      {toggleFollow.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{toggleFollow.error.message}</Text>
-      ) : null}
-      {deletePost.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{deletePost.error.message}</Text>
-      ) : null}
+      <ErrorMessages kind="load" testID="timeline-error" errors={[timeline.error]} />
+      <ErrorMessages
+        kind="action"
+        errors={[toggleLike.error, toggleBookmark.error, toggleFollow.error, deletePost.error]}
+      />
       <FlashList
+        testID="timeline-list"
         data={posts}
         keyExtractor={(post) => post.id}
         renderItem={({ item }) => (
@@ -118,8 +110,8 @@ export default function HomeScreen() {
           if (timeline.hasNextPage && !timeline.isFetchingNextPage) void timeline.fetchNextPage();
         }}
         onEndReachedThreshold={0.5}
-        refreshing={timeline.isRefetching && !timeline.isFetchingNextPage}
-        onRefresh={() => void timeline.refetch()}
+        refreshing={pullToRefresh.refreshing}
+        onRefresh={pullToRefresh.onRefresh}
         ListFooterComponent={
           timeline.isFetchingNextPage ? (
             <Text className="px-4 py-3 text-center text-muted">読み込み中…</Text>

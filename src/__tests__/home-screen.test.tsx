@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react-native';
+import { act, screen, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import HomeScreen from '@/app/(tabs)/home';
@@ -51,7 +51,10 @@ const post = (n: number): Post => ({
   media: [],
 });
 
-function setup(overrides: Record<string, unknown> = {}) {
+function setup(
+  overrides: Record<string, unknown> = {},
+  errors: { like?: Error; follow?: Error; bookmark?: Error; remove?: Error } = {},
+) {
   jest
     .mocked(useAuthStore)
     .mockImplementation(((selector: (s: unknown) => unknown) =>
@@ -67,11 +70,12 @@ function setup(overrides: Record<string, unknown> = {}) {
     refetch: jest.fn(),
     ...overrides,
   } as never);
-  const mutation = { mutate: jest.fn(), isError: false } as never;
-  jest.mocked(useDeletePost).mockReturnValue(mutation);
-  jest.mocked(useToggleLike).mockReturnValue(mutation);
-  jest.mocked(useToggleFollow).mockReturnValue(mutation);
-  jest.mocked(useToggleBookmark).mockReturnValue(mutation);
+  const mutation = (error?: Error) =>
+    ({ mutate: jest.fn(), isError: error !== undefined, error: error ?? null }) as never;
+  jest.mocked(useDeletePost).mockReturnValue(mutation(errors.remove));
+  jest.mocked(useToggleLike).mockReturnValue(mutation(errors.like));
+  jest.mocked(useToggleFollow).mockReturnValue(mutation(errors.follow));
+  jest.mocked(useToggleBookmark).mockReturnValue(mutation(errors.bookmark));
   jest.mocked(useBookmarkedIds).mockReturnValue({ data: [] } as never);
   jest.mocked(useFollowingIds).mockReturnValue({ data: [] } as never);
 }
@@ -98,5 +102,53 @@ describe('ホーム画面', () => {
     setup({ isError: true, error: new Error('読み込めませんでした') });
     await renderRouter(routes, { initialUrl: '/home' });
     expect(screen.getByTestId('timeline-error')).toHaveTextContent('読み込めませんでした');
+  });
+
+  it('2 つの操作が失敗すると、2 つの文が 1 か所に出る', async () => {
+    setup(
+      {},
+      { like: new Error('いいねできませんでした'), remove: new Error('削除できませんでした') },
+    );
+    await renderRouter(routes, { initialUrl: '/home' });
+    const box = screen.getByTestId('action-errors');
+    expect(within(box).getByText('いいねできませんでした')).toBeOnTheScreen();
+    expect(within(box).getByText('削除できませんでした')).toBeOnTheScreen();
+    expect(screen.queryByTestId('timeline-error')).not.toBeOnTheScreen();
+  });
+
+  it('同じ失敗の文は、重ねて出さない', async () => {
+    setup(
+      {},
+      { like: new Error('通信できませんでした'), bookmark: new Error('通信できませんでした') },
+    );
+    await renderRouter(routes, { initialUrl: '/home' });
+    expect(screen.getAllByText('通信できませんでした')).toHaveLength(1);
+  });
+
+  it('失敗がなければ、失敗の文を出さない', async () => {
+    setup();
+    await renderRouter(routes, { initialUrl: '/home' });
+    expect(screen.queryByTestId('action-errors')).not.toBeOnTheScreen();
+    expect(screen.queryByTestId('timeline-error')).not.toBeOnTheScreen();
+  });
+
+  it('裏の読み直しではインジケーターを出さず、引っぱったときだけ出す', async () => {
+    let finish: () => void = () => {};
+    const refetch = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    setup({ isRefetching: true, refetch });
+    await renderRouter(routes, { initialUrl: '/home' });
+    const control = () =>
+      screen.getByTestId('timeline-list').props.refreshControl.props as {
+        refreshing: boolean;
+        onRefresh: () => void;
+      };
+    expect(control().refreshing).toBe(false);
+
+    await act(async () => control().onRefresh());
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(control().refreshing).toBe(true);
+
+    await act(async () => finish());
+    expect(control().refreshing).toBe(false);
   });
 });

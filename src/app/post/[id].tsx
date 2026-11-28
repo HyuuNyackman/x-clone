@@ -6,6 +6,7 @@ import { FlatList, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/button';
+import { ErrorMessages } from '@/components/error-messages';
 import { Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { useAuthStore } from '@/features/auth/auth-store';
@@ -61,8 +62,6 @@ export default function PostDetailScreen() {
     }
   });
 
-  const loadError = post.error ?? replies.error;
-
   const header = (
     <View>
       {post.data ? (
@@ -78,12 +77,8 @@ export default function PostDetailScreen() {
       {!post.data && !post.isPending && !post.isError ? (
         <Text className="px-4 py-6 text-center text-muted">投稿が見つかりません</Text>
       ) : null}
-      {loadError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{loadError.message}</Text>
-      ) : null}
-      {toggleBookmark.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{toggleBookmark.error.message}</Text>
-      ) : null}
+      <ErrorMessages kind="load" errors={[post.error, replies.error]} />
+      <ErrorMessages kind="action" errors={[toggleLike.error, toggleBookmark.error]} />
       {post.data ? (
         <View className="gap-3 border-b border-border px-4 py-3">
           <TextField control={control} name="body" label="返信" multiline />

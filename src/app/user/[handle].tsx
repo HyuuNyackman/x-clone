@@ -1,8 +1,9 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
+import { ErrorMessages } from '@/components/error-messages';
 import { Screen } from '@/components/screen';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { PostCard } from '@/features/posts/post-card';
@@ -17,6 +18,7 @@ import {
 } from '@/features/posts/use-posts';
 import { ProfileHeader } from '@/features/profile/profile-header';
 import { useFollowCounts, useProfileByHandle } from '@/features/profile/use-profile';
+import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
 
 // 描画で例外が出たら、白い画面の代わりにエラーの画面を出す。
 export { ErrorBoundary } from '@/components/error-screen';
@@ -43,19 +45,12 @@ export default function UserProfileScreen() {
     [followingIds, user],
   );
   const isMe = user !== undefined && user.id === myId;
-  const [refreshing, setRefreshing] = useState(false);
+  // 引っぱって更新したときは、プロフィール・フォロー数・投稿の一覧をまとめて読み直す。
+  const pullToRefresh = usePullToRefresh(() =>
+    Promise.all([profile.refetch(), counts.refetch(), posts.refetch()]),
+  );
 
   if (isMe) return <Redirect href="/profile" />;
-
-  // 引っぱって更新したときは、プロフィール・フォロー数・投稿の一覧をまとめて読み直す。
-  const refresh = async () => {
-    setRefreshing(true);
-    try {
-      await Promise.all([profile.refetch(), counts.refetch(), posts.refetch()]);
-    } finally {
-      setRefreshing(false);
-    }
-  };
 
   const header = (
     <View>
@@ -70,24 +65,14 @@ export default function UserProfileScreen() {
           }}
         />
       ) : null}
-      {profile.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{profile.error.message}</Text>
-      ) : null}
       {!user && !profile.isPending && !profile.isError ? (
         <Text className="px-4 py-6 text-center text-muted">ユーザーが見つかりません</Text>
       ) : null}
-      {counts.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{counts.error.message}</Text>
-      ) : null}
-      {posts.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{posts.error.message}</Text>
-      ) : null}
-      {toggleFollow.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{toggleFollow.error.message}</Text>
-      ) : null}
-      {toggleBookmark.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{toggleBookmark.error.message}</Text>
-      ) : null}
+      <ErrorMessages kind="load" errors={[profile.error, counts.error, posts.error]} />
+      <ErrorMessages
+        kind="action"
+        errors={[toggleFollow.error, toggleLike.error, toggleBookmark.error]}
+      />
       {user ? (
         <View accessibilityRole="tablist" className="flex-row border-b border-border">
           <View
@@ -118,8 +103,8 @@ export default function UserProfileScreen() {
           if (posts.hasNextPage && !posts.isFetchingNextPage) void posts.fetchNextPage();
         }}
         onEndReachedThreshold={0.5}
-        refreshing={refreshing}
-        onRefresh={() => void refresh()}
+        refreshing={pullToRefresh.refreshing}
+        onRefresh={pullToRefresh.onRefresh}
         renderItem={({ item }) => (
           <PostCard
             post={item}
