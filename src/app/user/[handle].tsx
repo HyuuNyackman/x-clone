@@ -1,5 +1,5 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -40,8 +40,19 @@ export default function UserProfileScreen() {
     [followingIds, user],
   );
   const isMe = user !== undefined && user.id === myId;
+  const [refreshing, setRefreshing] = useState(false);
 
   if (isMe) return <Redirect href="/profile" />;
+
+  // 引っぱって更新したときは、プロフィール・フォロー数・投稿の一覧をまとめて読み直す。
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([profile.refetch(), counts.refetch(), posts.refetch()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
@@ -98,6 +109,7 @@ export default function UserProfileScreen() {
         <Text className="text-xl font-extrabold text-foreground">プロフィール</Text>
       </View>
       <FlatList
+        testID="user-posts"
         data={flattenTimeline(posts.data)}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={header}
@@ -105,6 +117,8 @@ export default function UserProfileScreen() {
           if (posts.hasNextPage && !posts.isFetchingNextPage) void posts.fetchNextPage();
         }}
         onEndReachedThreshold={0.5}
+        refreshing={refreshing}
+        onRefresh={() => void refresh()}
         renderItem={({ item }) => (
           <PostCard
             post={item}

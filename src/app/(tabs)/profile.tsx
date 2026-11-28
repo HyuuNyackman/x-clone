@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
@@ -30,6 +30,17 @@ export default function ProfileScreen() {
   const toggleBookmark = useToggleBookmark();
   const bookmarkedIds = useBookmarkedIds().data;
   const bookmarkedSet = useMemo(() => new Set(bookmarkedIds ?? []), [bookmarkedIds]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // 引っぱって更新したときは、プロフィール・フォロー数・投稿の一覧をまとめて読み直す。
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([profile.refetch(), counts.refetch(), posts.refetch()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // useDeletePost が楽観的に外すのはタイムラインだけなので、自分の投稿の一覧は消したあとに読み直す。
   const remove = (postId: string) =>
@@ -85,6 +96,8 @@ export default function ProfileScreen() {
           if (posts.hasNextPage && !posts.isFetchingNextPage) void posts.fetchNextPage();
         }}
         onEndReachedThreshold={0.5}
+        refreshing={refreshing}
+        onRefresh={() => void refresh()}
         renderItem={({ item }) => (
           <PostCard
             post={item}

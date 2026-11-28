@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import SearchScreen from '@/app/(tabs)/search';
@@ -34,6 +34,8 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/auth-store', () => ({ useAuthStore: jest.fn() }));
 
 const toggleBookmark = jest.fn();
+const refetchPosts = jest.fn();
+const refetchUsers = jest.fn();
 const routes = { search: SearchScreen, 'post/[id]': () => null, 'user/[handle]': () => null };
 
 const post = (id: string, body: string): Post => ({
@@ -65,10 +67,14 @@ beforeEach(() => {
     },
     isPending: false,
     isError: false,
+    refetch: refetchPosts,
   } as never);
-  jest
-    .mocked(useSearchUsers)
-    .mockReturnValue({ data: [], isPending: false, isError: false } as never);
+  jest.mocked(useSearchUsers).mockReturnValue({
+    data: [],
+    isPending: false,
+    isError: false,
+    refetch: refetchUsers,
+  } as never);
   jest.mocked(useToggleLike).mockReturnValue({ mutate: jest.fn(), isError: false } as never);
   jest.mocked(useDeletePost).mockReturnValue({ mutate: jest.fn() } as never);
   jest.mocked(useBookmarkedIds).mockReturnValue({ data: ['p1'] } as never);
@@ -97,5 +103,46 @@ describe('検索画面', () => {
     expect(await screen.findByText('猫の話')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'ブックマーク' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'ブックマークを解除' })).toBeNull();
+  });
+});
+
+describe('検索画面の引っぱって更新', () => {
+  const refreshControl = (testID: string) =>
+    screen.getByTestId(testID).props.refreshControl.props as {
+      refreshing: boolean;
+      onRefresh: () => void;
+    };
+
+  it('投稿のタブで引っぱると、投稿の検索を読み直し、終わるまで読み込み中を出す', async () => {
+    let finish!: () => void;
+    refetchPosts.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    await search('猫');
+    expect(refreshControl('search-posts').refreshing).toBe(false);
+
+    await act(async () => refreshControl('search-posts').onRefresh());
+    expect(refetchPosts).toHaveBeenCalledTimes(1);
+    expect(refetchUsers).not.toHaveBeenCalled();
+    expect(refreshControl('search-posts').refreshing).toBe(true);
+
+    await act(async () => finish());
+    expect(refreshControl('search-posts').refreshing).toBe(false);
+  });
+
+  it('ユーザーのタブで引っぱると、ユーザーの検索を読み直す', async () => {
+    refetchUsers.mockResolvedValue(undefined);
+    await search('猫');
+    await fireEvent.press(screen.getByRole('tab', { name: 'ユーザー' }));
+
+    await act(async () => refreshControl('search-users').onRefresh());
+    expect(refetchUsers).toHaveBeenCalledTimes(1);
+    expect(refetchPosts).not.toHaveBeenCalled();
+    expect(refreshControl('search-users').refreshing).toBe(false);
+  });
+
+  it('検索の語が空なら、引っぱっても読み直さない', async () => {
+    await search('   ');
+    await act(async () => refreshControl('search-posts').onRefresh());
+    expect(refetchPosts).not.toHaveBeenCalled();
+    expect(refreshControl('search-posts').refreshing).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import ProfileScreen from '@/app/(tabs)/profile';
@@ -38,6 +38,8 @@ const USER_ID = 'a1000000-0000-0000-0000-000000000001';
 const save = jest.fn();
 const fetchNextPage = jest.fn();
 const refetch = jest.fn();
+const refetchProfile = jest.fn();
+const refetchCounts = jest.fn();
 const deletePost = jest.fn();
 const toggleBookmark = jest.fn();
 const toggleLike = jest.fn();
@@ -98,9 +100,13 @@ beforeEach(() => {
     .mocked(useAuthStore)
     .mockImplementation(((selector: (s: unknown) => unknown) =>
       selector({ session: { user: { id: USER_ID } } })) as never);
-  jest.mocked(useProfile).mockReturnValue({ data: profile, isError: false } as never);
+  jest
+    .mocked(useProfile)
+    .mockReturnValue({ data: profile, isError: false, refetch: refetchProfile } as never);
   mockPosts([]);
-  jest.mocked(useFollowCounts).mockReturnValue({ data: { following: 3, followers: 5 } } as never);
+  jest
+    .mocked(useFollowCounts)
+    .mockReturnValue({ data: { following: 3, followers: 5 }, refetch: refetchCounts } as never);
   jest.mocked(useToggleLike).mockReturnValue({ mutate: toggleLike } as never);
   jest.mocked(useDeletePost).mockReturnValue({ mutate: deletePost, isError: false } as never);
   jest.mocked(useBookmarkedIds).mockReturnValue({ data: [] } as never);
@@ -296,5 +302,29 @@ describe('プロフィール初回設定画面', () => {
 
     expect(await screen.findByText('このハンドルは既に使われています')).toBeOnTheScreen();
     expect(screen).toHavePathname('/profile-setup');
+  });
+});
+
+describe('プロフィール画面の引っぱって更新', () => {
+  const refreshing = () =>
+    screen.getByTestId('profile-posts').props.refreshControl.props.refreshing as boolean;
+
+  it('引っぱると、プロフィール・フォロー数・投稿の一覧を読み直し、終わるまで読み込み中を出す', async () => {
+    let finish!: () => void;
+    refetch.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    mockPosts([newer]);
+    await renderRouter(routes, { initialUrl: '/profile' });
+    expect(refreshing()).toBe(false);
+
+    await act(async () => {
+      screen.getByTestId('profile-posts').props.refreshControl.props.onRefresh();
+    });
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(refetchProfile).toHaveBeenCalledTimes(1);
+    expect(refetchCounts).toHaveBeenCalledTimes(1);
+    expect(refreshing()).toBe(true);
+
+    await act(async () => finish());
+    expect(refreshing()).toBe(false);
   });
 });
