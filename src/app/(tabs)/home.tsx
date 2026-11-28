@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useMemo, useState } from 'react';
@@ -20,7 +19,6 @@ import {
   useToggleLike,
   type TimelineTab,
 } from '@/features/posts/use-posts';
-import { checkSupabaseConnection } from '@/lib/supabase-health';
 
 const TABS: { key: TimelineTab; label: string }[] = [
   { key: 'recommended', label: 'おすすめ' },
@@ -42,21 +40,10 @@ export default function HomeScreen() {
   const followingIds = useFollowingIds(authorIds).data;
   const followingSet = useMemo(() => new Set(followingIds ?? []), [followingIds]);
 
-  const connection = useQuery({
-    queryKey: ['supabase', 'connection'],
-    queryFn: checkSupabaseConnection,
-  });
-  const status = connection.isPending
-    ? '確認中…'
-    : connection.data?.ok
-      ? '接続OK'
-      : `接続NG: ${connection.data?.message ?? connection.error?.message}`;
-
   return (
     <Screen>
       <View className="gap-3 border-b border-border px-4 py-3">
         <Text className="text-xl font-extrabold text-foreground">ホーム</Text>
-        <Text className="text-xs text-muted">データベース: {status}</Text>
         <Button label="投稿を作成" onPress={() => router.push('/compose')} />
       </View>
       <View accessibilityRole="tablist" className="flex-row border-b border-border">
@@ -76,7 +63,9 @@ export default function HomeScreen() {
         ))}
       </View>
       {timeline.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{timeline.error.message}</Text>
+        <Text testID="timeline-error" className="px-4 py-3 text-sm text-danger">
+          {timeline.error.message}
+        </Text>
       ) : null}
       {toggleLike.isError ? (
         <Text className="px-4 py-3 text-sm text-danger">{toggleLike.error.message}</Text>
