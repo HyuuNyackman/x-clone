@@ -60,6 +60,10 @@ test('他の人と同じ handle にすると、重複のエラーが出る', asy
   await setupProfile(page, taken, 'First');
 
   await page.getByRole('tab', { name: '設定', exact: true }).click();
+  // ログアウトの確認 (window.confirm) を受ける。
+  page.once('dialog', (dialog) =>
+    dialog.message().includes('ログアウト') ? dialog.accept() : dialog.dismiss(),
+  );
   await page.getByRole('button', { name: 'ログアウト' }).click();
   await expect(page).toHaveURL(/\/login$/);
 
