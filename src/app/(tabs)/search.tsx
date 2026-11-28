@@ -14,6 +14,7 @@ import {
   useDeletePost,
   useToggleBookmark,
   useToggleLike,
+  useToggleRepost,
 } from '@/features/posts/use-posts';
 import {
   normalizeQuery,
@@ -38,6 +39,7 @@ export default function SearchScreen() {
   const posts = useSearchPosts(query);
   const users = useSearchUsers(query);
   const toggleLike = useToggleLike();
+  const toggleRepost = useToggleRepost();
   const deletePost = useDeletePost();
   const toggleBookmark = useToggleBookmark();
   const bookmarkedIds = useBookmarkedIds().data;
@@ -88,7 +90,7 @@ export default function SearchScreen() {
       <ErrorMessages kind="load" errors={[active.error]} />
       <ErrorMessages
         kind="action"
-        errors={[toggleLike.error, toggleBookmark.error, deletePost.error]}
+        errors={[toggleLike.error, toggleRepost.error, toggleBookmark.error, deletePost.error]}
       />
       {tab === 'posts' ? (
         <FlashList
@@ -101,6 +103,8 @@ export default function SearchScreen() {
               canDelete={item.authorId === userId}
               onDelete={(id) => deletePost.mutate(id)}
               onToggleLike={(postId, liked) => toggleLike.mutate({ postId, liked })}
+              onToggleRepost={(postId, reposted) => toggleRepost.mutate({ postId, reposted })}
+              currentUserId={userId}
               bookmarked={bookmarkedSet.has(item.id)}
               onToggleBookmark={
                 userId

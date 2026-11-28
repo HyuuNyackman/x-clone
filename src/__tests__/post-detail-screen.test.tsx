@@ -11,6 +11,7 @@ import {
   useReplyToPost,
   useToggleBookmark,
   useToggleLike,
+  useToggleRepost,
 } from '@/features/posts/use-posts';
 
 jest.mock('@/features/posts/use-posts', () => ({
@@ -19,6 +20,7 @@ jest.mock('@/features/posts/use-posts', () => ({
   useReplies: jest.fn(),
   useReplyToPost: jest.fn(),
   useToggleLike: jest.fn(),
+  useToggleRepost: jest.fn(),
   useBookmarkedIds: jest.fn(),
   useToggleBookmark: jest.fn(),
 }));
@@ -65,6 +67,7 @@ beforeEach(() => {
     .mocked(useReplies)
     .mockReturnValue({ data: pages([post('r1', '最初の返信')]), isPending: false } as never);
   jest.mocked(useToggleLike).mockReturnValue({ mutate: jest.fn() } as never);
+  jest.mocked(useToggleRepost).mockReturnValue({ mutate: jest.fn(), isError: false } as never);
   jest.mocked(useReplyToPost).mockReturnValue({ mutateAsync, isPending: false } as never);
   jest.mocked(useBookmarkedIds).mockReturnValue({ data: ['p1'] } as never);
   jest

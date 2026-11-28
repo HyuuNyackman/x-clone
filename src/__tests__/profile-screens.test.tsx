@@ -11,6 +11,7 @@ import {
   useDeletePost,
   useToggleBookmark,
   useToggleLike,
+  useToggleRepost,
   useUserPosts,
 } from '@/features/posts/use-posts';
 import { ProfileFieldError } from '@/features/profile/profile-api';
@@ -30,6 +31,7 @@ jest.mock('@/features/posts/use-posts', () => ({
   useDeletePost: jest.fn(),
   useToggleBookmark: jest.fn(),
   useToggleLike: jest.fn(),
+  useToggleRepost: jest.fn(),
   useUserPosts: jest.fn(),
 }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -116,6 +118,7 @@ beforeEach(() => {
     .mocked(useFollowCounts)
     .mockReturnValue({ data: { following: 3, followers: 5 }, refetch: refetchCounts } as never);
   jest.mocked(useToggleLike).mockReturnValue({ mutate: toggleLike } as never);
+  jest.mocked(useToggleRepost).mockReturnValue({ mutate: jest.fn(), isError: false } as never);
   jest.mocked(useDeletePost).mockReturnValue({ mutate: deletePost, isError: false } as never);
   jest.mocked(useBookmarkedIds).mockReturnValue({ data: [] } as never);
   jest

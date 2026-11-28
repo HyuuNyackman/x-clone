@@ -14,7 +14,9 @@ import {
   toPage,
   type Post,
   removeBookmark,
+  repostPost,
   unfollowUser,
+  unrepostPost,
   unlikePost,
 } from '@/features/posts/posts-api';
 import { removeImages, uploadImage } from '@/features/media/media-api';
@@ -301,6 +303,18 @@ describe('fetchPost', () => {
     const post = await fetchPost('p1');
     expect(node.eq).toHaveBeenCalledWith('id', 'p1');
     expect(post?.replyCount).toBe(2);
+  });
+
+  it('リポスト行の id なら、元の投稿を読み直して返す', async () => {
+    const node = chain({});
+    node.eq = jest.fn(() => node);
+    node.maybeSingle = jest
+      .fn()
+      .mockResolvedValueOnce({ data: { ...row, id: 'r1', repost_of: 'p1' }, error: null })
+      .mockResolvedValueOnce({ data: row, error: null });
+    const post = await fetchPost('r1', 'me');
+    expect(node.eq).toHaveBeenCalledWith('id', 'p1');
+    expect(post?.id).toBe('p1');
   });
 
   it('エントリは投稿そのもの。自分のリポスト・いいねと引用先を、自分の行だけに絞って読む', async () => {
@@ -662,5 +676,46 @@ describe('fetchBookmarkedPosts', () => {
     );
     tables({ data: [mark(1)], error: null }, { data: null, error: { message: 'nope' } });
     await expect(fetchBookmarkedPosts('u1')).rejects.toThrow('投稿を読み込めませんでした: nope');
+  });
+});
+
+describe('repostPost', () => {
+  it('posts に repost_of つき・本文空で insert する', async () => {
+    const node = chain({});
+    node.insert = jest.fn().mockResolvedValue({ error: null });
+    await repostPost('u1', 'p1');
+    expect(from).toHaveBeenCalledWith('posts');
+    expect(node.insert).toHaveBeenCalledWith({ author_id: 'u1', repost_of: 'p1', body: '' });
+  });
+
+  it('すでにリポスト済み (23505) は成功として扱う', async () => {
+    const node = chain({});
+    node.insert = jest.fn().mockResolvedValue({ error: { code: '23505', message: 'dup' } });
+    await expect(repostPost('u1', 'p1')).resolves.toBeUndefined();
+  });
+
+  it('それ以外の失敗は Error になる', async () => {
+    const node = chain({});
+    node.insert = jest.fn().mockResolvedValue({ error: { code: '42501', message: 'denied' } });
+    await expect(repostPost('u1', 'p1')).rejects.toThrow('リポストできませんでした: denied');
+  });
+});
+
+describe('unrepostPost', () => {
+  it('自分のリポスト行だけを delete する。0 件でも成功', async () => {
+    const node = chain({ error: null });
+    node.eq = jest.fn().mockReturnValueOnce(node).mockResolvedValueOnce({ error: null });
+    await expect(unrepostPost('u1', 'p1')).resolves.toBeUndefined();
+    expect(node.eq).toHaveBeenNthCalledWith(1, 'author_id', 'u1');
+    expect(node.eq).toHaveBeenNthCalledWith(2, 'repost_of', 'p1');
+  });
+
+  it('失敗は Error になる', async () => {
+    const node = chain({});
+    node.eq = jest
+      .fn()
+      .mockReturnValueOnce(node)
+      .mockResolvedValueOnce({ error: { message: 'x' } });
+    await expect(unrepostPost('u1', 'p1')).rejects.toThrow('リポストを取り消せませんでした: x');
   });
 });

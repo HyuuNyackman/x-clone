@@ -7,6 +7,9 @@ describe('notificationMessage', () => {
     expect(notificationMessage({ type: 'like', actor })).toContain('いいね');
     expect(notificationMessage({ type: 'reply', actor })).toContain('リプライ');
     expect(notificationMessage({ type: 'follow', actor })).toContain('フォロー');
+    expect(notificationMessage({ type: 'repost', actor })).toBe(
+      'Bob さんがあなたの投稿をリポストしました',
+    );
   });
 
   it('表示名が空なら handle を使う', () => {

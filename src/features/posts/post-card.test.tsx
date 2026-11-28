@@ -222,3 +222,68 @@ describe('PostCard の削除ボタン', () => {
     expect(onDelete).not.toHaveBeenCalled();
   });
 });
+
+describe('PostCard のリポスト', () => {
+  const renderCard = (over: Partial<Post>, onToggleRepost = jest.fn(), currentUserId = 'me') =>
+    render(
+      <PostCard
+        post={post(over)}
+        canDelete={false}
+        onDelete={jest.fn()}
+        onToggleRepost={onToggleRepost}
+        currentUserId={currentUserId}
+      />,
+    );
+
+  it('数を出し、リポスト済みなら repost の色の表示になる', async () => {
+    await renderCard({ repostCount: 2, repostedByMe: true });
+    const button = screen.getByRole('button', { name: 'リポストを取り消す' });
+    expect(within(button).getByText('2')).toBeTruthy();
+    expect(button).toHaveProp('accessibilityState', { selected: true });
+    expect(within(button).getByTestId('icon-repeat')).toHaveStyle({ color: colorHex.light.repost });
+  });
+
+  it('未リポストなら、メニューは「リポスト」で、選ぶと true で呼ぶ', async () => {
+    const onToggleRepost = jest.fn();
+    await renderCard({}, onToggleRepost);
+    expect(screen.queryByText('リポスト')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'リポストする' }));
+    expect(screen.queryByRole('button', { name: 'リポストを取り消す' })).toBeNull();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'リポストする' })[1]);
+    expect(onToggleRepost).toHaveBeenCalledWith('p1', true);
+  });
+
+  it('リポスト済みなら、メニューは「リポストを取り消す」で、選ぶと false で呼ぶ', async () => {
+    const onToggleRepost = jest.fn();
+    await renderCard({ repostedByMe: true, repostCount: 1 }, onToggleRepost);
+    await fireEvent.press(screen.getByRole('button', { name: 'リポストを取り消す' }));
+    await fireEvent.press(screen.getAllByRole('button', { name: 'リポストを取り消す' })[1]);
+    expect(onToggleRepost).toHaveBeenCalledWith('p1', false);
+  });
+
+  it('キャンセルでは呼ばない', async () => {
+    const onToggleRepost = jest.fn();
+    await renderCard({}, onToggleRepost);
+    await fireEvent.press(screen.getByRole('button', { name: 'リポストする' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'キャンセル' }));
+    expect(onToggleRepost).not.toHaveBeenCalled();
+  });
+
+  it('onToggleRepost が無ければ、ボタンを出さない', async () => {
+    await render(<PostCard post={post()} canDelete={false} onDelete={jest.fn()} />);
+    expect(screen.queryByRole('button', { name: 'リポストする' })).toBeNull();
+  });
+
+  it('見出し: ○○ さんがリポスト / あなたがリポスト', async () => {
+    const repostedBy = { id: 'u9', handle: 'bob', displayName: 'Bob' };
+    await renderCard({ repostedBy });
+    expect(screen.getByText('Bob さんがリポスト')).toBeTruthy();
+    await renderCard({ repostedBy: { ...repostedBy, id: 'me' } });
+    expect(screen.getByText('あなたがリポスト')).toBeTruthy();
+  });
+
+  it('リポストでなければ、見出しを出さない', async () => {
+    await renderCard({});
+    expect(screen.queryByText(/がリポスト/)).toBeNull();
+  });
+});
