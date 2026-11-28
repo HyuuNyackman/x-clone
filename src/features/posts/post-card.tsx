@@ -3,10 +3,11 @@ import { Pressable, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { PostImages } from '@/features/posts/post-images';
 import type { Post } from '@/features/posts/posts-api';
+import { confirm } from '@/lib/confirm';
 
 type PostCardProps = {
   post: Post;
-  // 自分の投稿のときだけ、削除ボタンを出す。
+  // 自分の投稿のときだけ、削除ボタンを出す。押すと確認を出し、「削除」を選んだときだけ onDelete を呼ぶ。
   canDelete: boolean;
   onDelete: (postId: string) => void;
   // 渡すと、カードを押して投稿詳細を開ける。
@@ -35,6 +36,16 @@ export function PostCard({
   onPressAuthor,
   onToggleFollow,
 }: PostCardProps) {
+  const handleDelete = async () => {
+    const ok = await confirm({
+      title: 'この投稿を削除しますか',
+      message: '削除すると元に戻せません。',
+      confirmLabel: '削除',
+      destructive: true,
+    });
+    if (ok) onDelete(post.id);
+  };
+
   const content = (
     <View className="flex-row gap-3 border-b border-border px-4 py-3">
       <Avatar storageKey={post.author.avatarUrl} name={post.author.displayName} size={40} />
@@ -74,7 +85,7 @@ export function PostCard({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="投稿を削除"
-              onPress={() => onDelete(post.id)}
+              onPress={() => void handleDelete()}
               hitSlop={8}
             >
               <Text className="text-sm text-danger">削除</Text>
