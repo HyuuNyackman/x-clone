@@ -1,10 +1,11 @@
--- bookmarks テーブルの構造・権限・RLS を確かめる (XCL-68)。
--- 対象のマイグレーション: 20261125150000_create_bookmarks.sql
+-- bookmarks テーブルの構造・権限・RLS を確かめる (XCL-68, XCL-129)。
+-- 対象のマイグレーション: 20261125150000_create_bookmarks.sql、
+--   20261129100000_add_bookmarks_user_created_at_idx.sql
 -- 実行: supabase test db (トランザクションの中で動き、最後に rollback する)
 
 begin;
 
-select plan(24);
+select plan(28);
 
 -- ===== 構造 =====
 
@@ -19,6 +20,25 @@ select policies_are(
   'public', 'bookmarks',
   array['bookmarks_select_own', 'bookmarks_insert_own', 'bookmarks_delete_own'],
   'ポリシーは本人の select・insert・delete だけ'
+);
+
+-- 一覧のページ送り (XCL-128) 用の索引。列の並び (desc) まで確かめるため定義を比べる。
+select has_index(
+  'public', 'bookmarks', 'bookmarks_user_id_created_at_post_id_idx',
+  array['user_id', 'created_at', 'post_id'],
+  '(user_id, created_at, post_id) の索引がある'
+);
+select is(
+  pg_get_indexdef('public.bookmarks_user_id_created_at_post_id_idx'::regclass),
+  'CREATE INDEX bookmarks_user_id_created_at_post_id_idx ON public.bookmarks USING btree (user_id, created_at DESC, post_id DESC)',
+  '索引は user_id, created_at desc, post_id desc の並び'
+);
+-- 投稿を消したときの連鎖削除で使う索引は残す。
+select has_index('public', 'bookmarks', 'bookmarks_post_id_idx', array['post_id'], 'post_id の索引が残っている');
+select indexes_are(
+  'public', 'bookmarks',
+  array['bookmarks_pkey', 'bookmarks_post_id_idx', 'bookmarks_user_id_created_at_post_id_idx'],
+  'bookmarks の索引は主キー・post_id・一覧用の3つ'
 );
 
 -- ===== 権限 (GRANT) =====
