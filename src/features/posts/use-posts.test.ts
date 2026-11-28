@@ -5,6 +5,7 @@ import {
   authorIdsOf,
   flattenTimeline,
   removeAuthorPosts,
+  removePost,
 } from '@/features/posts/use-posts';
 import type { Post, TimelinePage } from '@/features/posts/posts-api';
 
@@ -93,5 +94,14 @@ describe('applyBookmark', () => {
   it('解除すると取り除く。無い id でも壊れない', () => {
     expect(applyBookmark(['a', 'b'], 'b', false)).toEqual(['a']);
     expect(applyBookmark(['a'], 'z', false)).toEqual(['a']);
+  });
+});
+
+describe('removePost', () => {
+  it('指定した投稿を全ページから外す', () => {
+    const data = { pages: [page('a', 'b'), page('c', 'b')], pageParams: [null, null] };
+    const result = removePost(data, 'b');
+    expect(result?.pages.map((p) => p.posts.map((x) => x.id))).toEqual([['a'], ['c']]);
+    expect(removePost(undefined, 'b')).toBeUndefined();
   });
 });
