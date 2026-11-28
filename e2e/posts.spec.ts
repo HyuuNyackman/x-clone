@@ -279,9 +279,15 @@ test('リポストすると、フォロー中に見出しつきで出て、取�
   const eveHandle = uniqueHandle();
   await setupProfile(eve, eveHandle, 'Eve');
   await expect(eve.getByText(text)).toBeVisible();
-  await eve.getByRole('button', { name: 'リポストする' }).first().click();
-  await eve.getByRole('button', { name: 'リポストする' }).last().click();
-  await expect(eve.getByRole('button', { name: 'リポストを取り消す' })).toBeVisible();
+  await eve
+    .getByTestId('timeline-list')
+    .getByRole('button', { name: 'リポストする' })
+    .first()
+    .click();
+  await eve.getByLabel('メニューを閉じる').getByRole('button', { name: 'リポストする' }).click();
+  await expect(
+    eve.getByTestId('timeline-list').getByRole('button', { name: 'リポストを取り消す' }),
+  ).toBeVisible();
 
   // Dora が Eve をフォローする。
   await page.goto(`/user/${eveHandle}`);
@@ -292,9 +298,18 @@ test('リポストすると、フォロー中に見出しつきで出て、取�
   await expect(page.getByText('Eve さんがリポスト')).toBeVisible();
 
   // Eve が取り消すと、Dora のフォロー中から消える。
-  await eve.getByRole('button', { name: 'リポストを取り消す' }).first().click();
-  await eve.getByRole('button', { name: 'リポストを取り消す' }).last().click();
-  await expect(eve.getByRole('button', { name: 'リポストする' }).first()).toBeVisible();
+  await eve
+    .getByTestId('timeline-list')
+    .getByRole('button', { name: 'リポストを取り消す' })
+    .first()
+    .click();
+  await eve
+    .getByLabel('メニューを閉じる')
+    .getByRole('button', { name: 'リポストを取り消す' })
+    .click();
+  await expect(
+    eve.getByTestId('timeline-list').getByRole('button', { name: 'リポストする' }).first(),
+  ).toBeVisible();
   await page.reload();
   await page.getByRole('tab', { name: 'フォロー中' }).click();
   await expect(page.getByText('Eve さんがリポスト')).toHaveCount(0);
