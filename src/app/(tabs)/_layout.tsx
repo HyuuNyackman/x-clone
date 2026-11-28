@@ -1,6 +1,7 @@
 import { Redirect, Tabs } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, type ColorValue, View } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
 import { badgeLabel } from '@/features/notifications/notification-text';
 import {
   useNotificationsRealtime,
@@ -8,10 +9,44 @@ import {
 } from '@/features/notifications/use-notifications';
 import { needsProfileSetup } from '@/features/profile/profile-api';
 import { useProfile } from '@/features/profile/use-profile';
+import { useAppColorScheme } from '@/features/theme/use-theme-preference';
+import { colorHex } from '@/theme/tokens';
+
+// 選択中は塗りつぶし、それ以外は線だけのアイコンにする。
+function tabIcon(name: IconName, outline: IconName) {
+  function TabIcon({
+    focused,
+    color,
+    size,
+  }: {
+    focused: boolean;
+    color: ColorValue;
+    size: number;
+  }) {
+    return <Icon name={focused ? name : outline} color={color} size={size} />;
+  }
+  return TabIcon;
+}
+
+// ラベルの文字を出さないので、読み上げのラベルを title で明示する。
+// 指定しないと、React Navigation は iOS でだけ title から作り、Web と Android ではアイコンの文字が名前になる。
+function tabOptions(title: string, name: IconName, outline: IconName) {
+  return { title, tabBarAccessibilityLabel: title, tabBarIcon: tabIcon(name, outline) };
+}
+
+const tabs = {
+  home: tabOptions('ホーム', 'home', 'home-outline'),
+  search: tabOptions('検索', 'search', 'search-outline'),
+  notifications: tabOptions('通知', 'notifications', 'notifications-outline'),
+  bookmarks: tabOptions('ブックマーク', 'bookmark', 'bookmark-outline'),
+  profile: tabOptions('プロフィール', 'person', 'person-outline'),
+  settings: tabOptions('設定', 'settings', 'settings-outline'),
+};
 
 export default function TabsLayout() {
   const profile = useProfile();
   const unread = useUnreadCount().data;
+  const colorScheme = useAppColorScheme();
   // 通知の INSERT だけを購読する。タブにいる間だけつなぐ。
   useNotificationsRealtime();
 
@@ -30,18 +65,24 @@ export default function TabsLayout() {
   }
 
   return (
-    // tabBarIcon を指定しないと、既定の代替文字「⏷」が各タブに出る。
-    // アイコンの部品はまだ入れていないので、空のアイコンにしてラベルだけを出す。
-    <Tabs screenOptions={{ headerShown: false, tabBarIcon: () => null }}>
-      <Tabs.Screen name="home" options={{ title: 'ホーム' }} />
-      <Tabs.Screen name="search" options={{ title: '検索' }} />
+    // 6 つのタブはアイコンだけにする。
+    // 選択中の色はテーマの primary、それ以外は muted のトークン。
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarShowLabel: false,
+        tabBarInactiveTintColor: colorHex[colorScheme].muted,
+      }}
+    >
+      <Tabs.Screen name="home" options={tabs.home} />
+      <Tabs.Screen name="search" options={tabs.search} />
       <Tabs.Screen
         name="notifications"
-        options={{ title: '通知', tabBarBadge: badgeLabel(unread) }}
+        options={{ ...tabs.notifications, tabBarBadge: badgeLabel(unread) }}
       />
-      <Tabs.Screen name="bookmarks" options={{ title: 'ブックマーク' }} />
-      <Tabs.Screen name="profile" options={{ title: 'プロフィール' }} />
-      <Tabs.Screen name="settings" options={{ title: '設定' }} />
+      <Tabs.Screen name="bookmarks" options={tabs.bookmarks} />
+      <Tabs.Screen name="profile" options={tabs.profile} />
+      <Tabs.Screen name="settings" options={tabs.settings} />
     </Tabs>
   );
 }
