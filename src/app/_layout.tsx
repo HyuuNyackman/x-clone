@@ -10,6 +10,7 @@ import { navigationTheme } from '@/features/theme/navigation-theme';
 import { useThemeHydrated } from '@/features/theme/theme-store';
 import { useAppColorScheme, useApplyThemePreference } from '@/features/theme/use-theme-preference';
 import { Providers } from '@/lib/providers';
+import { ContentColumn } from '@/components/screen';
 
 function RootStack() {
   const colorScheme = useAppColorScheme();
@@ -32,23 +33,26 @@ function RootStack() {
   return (
     // タブバーなど React Navigation の部品は、ここで渡すテーマの色で描かれる。
     <ThemeProvider value={navigationTheme(colorScheme)}>
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
-      >
-        <Stack.Protected guard={isLoggedIn}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="profile-setup" />
-          <Stack.Screen name="profile-edit" />
-          <Stack.Screen name="post/[id]" />
-          <Stack.Screen name="user/[handle]" />
-          <Stack.Screen name="user/[handle]/following" />
-          <Stack.Screen name="user/[handle]/followers" />
-          <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!isLoggedIn}>
-          <Stack.Screen name="(auth)" />
-        </Stack.Protected>
-      </Stack>
+      {/* 画面・モーダル・下のタブバーをまとめて、同じ幅の中央の列に入れる */}
+      <ContentColumn>
+        <Stack
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
+        >
+          <Stack.Protected guard={isLoggedIn}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="profile-setup" />
+            <Stack.Screen name="profile-edit" />
+            <Stack.Screen name="post/[id]" />
+            <Stack.Screen name="user/[handle]" />
+            <Stack.Screen name="user/[handle]/following" />
+            <Stack.Screen name="user/[handle]/followers" />
+            <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
+          </Stack.Protected>
+          <Stack.Protected guard={!isLoggedIn}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+        </Stack>
+      </ContentColumn>
       <StatusBar style={colorScheme === 'light' ? 'dark' : 'light'} />
     </ThemeProvider>
   );
