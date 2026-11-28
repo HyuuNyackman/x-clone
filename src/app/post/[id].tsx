@@ -21,6 +21,9 @@ import {
   useToggleLike,
 } from '@/features/posts/use-posts';
 
+// 描画で例外が出たら、白い画面の代わりにエラーの画面を出す。
+export { ErrorBoundary } from '@/components/error-screen';
+
 const noop = () => {};
 
 // 投稿詳細画面。元の投稿とリプライ一覧を出し、ここからリプライできる。

@@ -12,6 +12,9 @@ import { useAppColorScheme, useApplyThemePreference } from '@/features/theme/use
 import { Providers } from '@/lib/providers';
 import { ContentColumn } from '@/components/screen';
 
+// 描画で例外が出たら、白い画面の代わりにエラーの画面を出す。
+export { ErrorBoundary } from '@/components/error-screen';
+
 function RootStack() {
   const colorScheme = useAppColorScheme();
   const themeHydrated = useThemeHydrated();

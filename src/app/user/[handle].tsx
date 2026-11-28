@@ -18,6 +18,9 @@ import {
 import { ProfileHeader } from '@/features/profile/profile-header';
 import { useFollowCounts, useProfileByHandle } from '@/features/profile/use-profile';
 
+// 描画で例外が出たら、白い画面の代わりにエラーの画面を出す。
+export { ErrorBoundary } from '@/components/error-screen';
+
 const noop = () => {};
 
 // 他ユーザーのプロフィール画面。handle で開く。自分の handle は、プロフィールのタブに移す。
