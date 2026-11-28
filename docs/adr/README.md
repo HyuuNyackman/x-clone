@@ -48,3 +48,6 @@ ADR は「その時点で、なぜそう決めたか」の記録なので、判�
 | [0036](0036-approve-plans-by-linear-project-status.md)             | エージェントの作業は Linear の Project でまとめ、Project の状態で承認する                                   | accepted   | 2026-11-28 |
 | [0037](0037-delete-closed-linear-issues-with-ops-bot.md)           | 閉じた Linear の Issue は、Obsidian に残してから Orca の ops の bot が消す                                  | accepted   | 2026-11-28 |
 | [0038](0038-plan-in-project-and-create-issues-up-to-limit.md)      | 計画は Project の説明に書き、Issue は決めた件数まで作る                                                     | accepted   | 2026-11-28 |
+| [0039](0039-repost-as-posts-row-with-partial-unique-index.md)      | リポストは posts の行のまま持ち、部分一意インデックスで二重リポストを防ぐ                                   | proposed   | 2026-11-28 |
+| [0040](0040-timeline-rpc-returns-entries-with-repost-header.md)    | タイムラインの RPC はリポストを「エントリ」として返し、フォロー中とプロフィールにだけ出す                   | proposed   | 2026-11-28 |
+| [0041](0041-detect-deleted-quote-with-is-quote-flag.md)            | 元が消えた引用は、作成時に立てる posts.is_quote で見分ける                                                  | proposed   | 2026-11-28 |
