@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import UserProfileScreen from '@/app/user/[handle]';
@@ -34,6 +34,9 @@ const ME = 'a1000000-0000-0000-0000-000000000001';
 const BOB = 'b2000000-0000-0000-0000-000000000002';
 const toggleFollow = jest.fn();
 const toggleBookmark = jest.fn();
+const refetchPosts = jest.fn();
+const refetchProfile = jest.fn();
+const refetchCounts = jest.fn();
 const routes = {
   'user/[handle]': UserProfileScreen,
   profile: () => null,
@@ -57,11 +60,16 @@ const post: Post = {
 };
 
 function setup({ profile = bob as typeof bob | null, following = [] as string[] } = {}) {
-  jest.mocked(useProfileByHandle).mockReturnValue({ data: profile, isPending: false } as never);
-  jest.mocked(useFollowCounts).mockReturnValue({ data: { following: 3, followers: 5 } } as never);
+  jest
+    .mocked(useProfileByHandle)
+    .mockReturnValue({ data: profile, isPending: false, refetch: refetchProfile } as never);
+  jest
+    .mocked(useFollowCounts)
+    .mockReturnValue({ data: { following: 3, followers: 5 }, refetch: refetchCounts } as never);
   jest.mocked(useUserPosts).mockReturnValue({
     data: { pages: [{ posts: [post], nextCursor: null }], pageParams: [null] },
     isPending: false,
+    refetch: refetchPosts,
   } as never);
   jest.mocked(useFollowingIds).mockReturnValue({ data: following } as never);
   jest.mocked(useToggleFollow).mockReturnValue({ mutate: toggleFollow } as never);
@@ -136,5 +144,29 @@ describe('プロフィール画面', () => {
     await renderRouter(routes, { initialUrl: '/user/bob' });
     await fireEvent.press(screen.getByRole('button', { name: 'ブックマーク' }));
     expect(toggleBookmark).toHaveBeenCalledWith({ postId: 'p1', bookmarked: true });
+  });
+});
+
+describe('プロフィール画面の引っぱって更新', () => {
+  const refreshing = () =>
+    screen.getByTestId('user-posts').props.refreshControl.props.refreshing as boolean;
+
+  it('引っぱると、プロフィール・フォロー数・投稿の一覧を読み直し、終わるまで読み込み中を出す', async () => {
+    let finish!: () => void;
+    refetchPosts.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    setup();
+    await renderRouter(routes, { initialUrl: '/user/bob' });
+    expect(refreshing()).toBe(false);
+
+    await act(async () => {
+      screen.getByTestId('user-posts').props.refreshControl.props.onRefresh();
+    });
+    expect(refetchPosts).toHaveBeenCalledTimes(1);
+    expect(refetchProfile).toHaveBeenCalledTimes(1);
+    expect(refetchCounts).toHaveBeenCalledTimes(1);
+    expect(refreshing()).toBe(true);
+
+    await act(async () => finish());
+    expect(refreshing()).toBe(false);
   });
 });

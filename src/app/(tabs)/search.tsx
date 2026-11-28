@@ -43,6 +43,18 @@ export default function SearchScreen() {
   const postList = useMemo(() => flattenTimeline(posts.data), [posts.data]);
 
   const active = tab === 'posts' ? posts : users;
+  const [refreshing, setRefreshing] = useState(false);
+
+  // 引っぱって更新したときは、開いているタブの結果を読み直す。検索の語が空なら何もしない。
+  const refresh = async () => {
+    if (query.length === 0) return;
+    setRefreshing(true);
+    try {
+      await active.refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const emptyMessage =
     query.length === 0
       ? 'キーワードを入力してください'
@@ -92,6 +104,7 @@ export default function SearchScreen() {
       ) : null}
       {tab === 'posts' ? (
         <FlashList
+          testID="search-posts"
           data={query.length > 0 ? postList : []}
           keyExtractor={(post) => post.id}
           renderItem={({ item }) => (
@@ -116,12 +129,15 @@ export default function SearchScreen() {
             if (posts.hasNextPage && !posts.isFetchingNextPage) void posts.fetchNextPage();
           }}
           onEndReachedThreshold={0.5}
+          refreshing={refreshing}
+          onRefresh={() => void refresh()}
           ListEmptyComponent={
             <Text className="px-4 py-6 text-center text-muted">{emptyMessage}</Text>
           }
         />
       ) : (
         <FlashList
+          testID="search-users"
           data={query.length > 0 ? (users.data ?? []) : []}
           keyExtractor={(user) => user.id}
           renderItem={({ item }) => (
@@ -149,6 +165,8 @@ export default function SearchScreen() {
               </View>
             </Pressable>
           )}
+          refreshing={refreshing}
+          onRefresh={() => void refresh()}
           ListEmptyComponent={
             <Text className="px-4 py-6 text-center text-muted">{emptyMessage}</Text>
           }
