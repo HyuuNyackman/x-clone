@@ -26,6 +26,7 @@ const post = (id: string): Post => ({
   repostedByMe: false,
   author: { handle: 'a', displayName: 'A', avatarUrl: null },
   media: [],
+  isQuote: false,
   quote: null,
 });
 const data = (...ids: string[]) => ({

@@ -1,13 +1,13 @@
 import { supabase } from '@/lib/supabase';
 
-export type NotificationType = 'like' | 'reply' | 'follow' | 'repost';
+export type NotificationType = 'like' | 'reply' | 'follow' | 'repost' | 'quote';
 
 export type AppNotification = {
   id: string;
   type: NotificationType;
   actor: { handle: string; displayName: string; avatarUrl: string | null };
   postId: string | null;
-  // いいね・リポスト = 元の投稿の本文、リプライ = リプライの本文。フォローは null。
+  // いいね・リポスト = 元の投稿の本文、リプライ・引用 = リプライ・引用の本文。フォローは null。
   postBody: string | null;
   read: boolean;
   createdAt: string;

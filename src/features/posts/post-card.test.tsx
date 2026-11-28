@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 import { PostCard } from '@/features/posts/post-card';
 import type { Post } from '@/features/posts/posts-api';
@@ -6,6 +7,7 @@ import { confirm } from '@/lib/confirm';
 import { colorHex } from '@/theme/tokens';
 
 jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 const mockConfirm = jest.mocked(confirm);
 
 const post = (over: Partial<Post> = {}): Post => ({
@@ -23,6 +25,7 @@ const post = (over: Partial<Post> = {}): Post => ({
   repostedByMe: false,
   author: { handle: 'alice', displayName: 'Alice', avatarUrl: null },
   media: [],
+  isQuote: false,
   quote: null,
   ...over,
 });
@@ -285,5 +288,69 @@ describe('PostCard のリポスト', () => {
   it('リポストでなければ、見出しを出さない', async () => {
     await renderCard({});
     expect(screen.queryByText(/がリポスト/)).toBeNull();
+  });
+});
+
+describe('PostCard の引用', () => {
+  const quoted = {
+    id: 'q1',
+    authorId: 'u3',
+    body: '元の本文',
+    createdAt: '2026-11-24T00:00:00Z',
+    author: { handle: 'carol', displayName: 'Carol', avatarUrl: null },
+    media: [],
+    isQuote: false,
+  };
+  const renderCard = (over: Partial<Post>, onPress?: (id: string) => void) =>
+    render(
+      <PostCard
+        post={post(over)}
+        canDelete={false}
+        onDelete={jest.fn()}
+        onToggleRepost={jest.fn()}
+        onPress={onPress}
+      />,
+    );
+
+  beforeEach(() => jest.mocked(router.push).mockClear());
+
+  it('リポストのメニューの「引用」で、投稿画面を quote 付きで開く', async () => {
+    await renderCard({});
+    await fireEvent.press(screen.getByRole('button', { name: 'リポストする' }));
+    await fireEvent.press(screen.getByRole('button', { name: '引用する' }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/compose', params: { quote: 'p1' } });
+  });
+
+  it('リポスト済みのメニューにも「引用」がある', async () => {
+    await renderCard({ repostedByMe: true, repostCount: 1 });
+    await fireEvent.press(screen.getByRole('button', { name: 'リポストを取り消す' }));
+    expect(screen.getByRole('button', { name: '引用する' })).toBeTruthy();
+  });
+
+  it('引用の投稿は、元の投稿を埋め込んで出し、押すと元の投稿の詳細へ移る', async () => {
+    const onPress = jest.fn();
+    await renderCard({ isQuote: true, quote: quoted }, onPress);
+    expect(screen.getByText('元の本文')).toBeTruthy();
+    expect(screen.getByText(/Carol/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('link', { name: '引用元の投稿を開く' }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/post/[id]', params: { id: 'q1' } });
+    // カード自体 (引用の投稿) は開かない。
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('元の投稿も引用なら、中の引用は「引用を含む投稿」とだけ出す', async () => {
+    await renderCard({ isQuote: true, quote: { ...quoted, isQuote: true } });
+    expect(screen.getByText('引用を含む投稿')).toBeTruthy();
+  });
+
+  it('元の投稿が消えた引用は、「元の投稿は削除されました」と出し、押せない', async () => {
+    await renderCard({ isQuote: true, quote: { deleted: true } });
+    expect(screen.getByText('元の投稿は削除されました')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '引用元の投稿を開く' })).toBeNull();
+  });
+
+  it('引用でなければ、埋め込みを出さない', async () => {
+    await renderCard({});
+    expect(screen.queryByLabelText(/引用元の投稿/)).toBeNull();
   });
 });

@@ -126,7 +126,7 @@ migration はまだ書かない。ここでは、XCL-175・XCL-176・XCL-177 で
 
 - 理由: リポストは、いいねと同じく「数」と「自分が押したか」を同時に楽観的に更新する。数と状態が同じ行にあれば、取り直しで食い違わない。ブックマークは数を出さないので id 一覧で足りた。
 - RPC: `repost_count` と、`exists (select 1 from posts r where r.repost_of = c.id and r.author_id = auth.uid())` の `reposted_by_me` を返す。部分一意インデックスで引ける。
-- 埋め込み (詳細・リプライ・ブックマーク): `my_repost:posts!posts_repost_of_fkey(id)` を埋め込み、`my_repost.author_id` を自分の id で絞る (`likes(user_id)` と同じ方法)。`posts` には自分自身への FK が 3 本あるので、FK 名で指定する。
+- 埋め込み (詳細・リプライ・ブックマーク): `my_repost:posts!repost_of(id)` を埋め込み、`my_repost.author_id` を自分の id で絞る (`likes(user_id)` と同じ方法)。`posts` には自分自身への FK が 3 本あり、FK 名 (`posts_repost_of_fkey`) だと親・子の両方向に当たって曖昧になるので、列名で向きを決める (XCL-147)。`posts!repost_of` は「この投稿を `repost_of` に持つ行」(子の向き)。
 
 ### 4.4 RLS の方針
 
@@ -188,15 +188,17 @@ migration はまだ書かない。ここでは、XCL-175・XCL-176・XCL-177 で
 
 ### 5.3 テーブルを直接読む経路
 
-| 関数 (`posts-api.ts`)  | 変更                                                                                                                                                        |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fetchPost`            | `repost_count`、`my_repost` の埋め込み、引用先 `quoted:posts!posts_quote_of_fkey(...)` の埋め込みを足す。`repost_of` がある行なら、元の投稿を読み直して返す |
-| `fetchRepliesPage`     | `fetchPost` と同じ列。リプライの参照先はリポスト行にならない (トリガーで拒否)                                                                               |
-| `fetchBookmarkedPosts` | 同じ列                                                                                                                                                      |
-| `fetchUserPostsPage`   | `get_user_posts` の RPC に置き換える                                                                                                                        |
-| `createPost`           | 引数に `quoteOf` を足す。`reply_to` と同時には渡さない                                                                                                      |
-| `repostPost` (新規)    | `insert { author_id, repost_of }`。重複 (23505) は成功扱い (いいねと同じ)                                                                                   |
-| `unrepostPost` (新規)  | `delete where author_id = me and repost_of = <id>`。0 件でも成功                                                                                            |
+| 関数 (`posts-api.ts`)  | 変更                                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fetchPost`            | `repost_count`、`my_repost` の埋め込み、引用先 `quoted:quote_of(...)` の埋め込みを足す。`repost_of` がある行なら、元の投稿を読み直して返す |
+| `fetchRepliesPage`     | `fetchPost` と同じ列。リプライの参照先はリポスト行にならない (トリガーで拒否)                                                              |
+| `fetchBookmarkedPosts` | 同じ列                                                                                                                                     |
+| `fetchUserPostsPage`   | `get_user_posts` の RPC に置き換える                                                                                                       |
+| `createPost`           | 引数に `quoteOf` を足す。`reply_to` と同時には渡さない                                                                                     |
+| `repostPost` (新規)    | `insert { author_id, repost_of }`。重複 (23505) は成功扱い (いいねと同じ)                                                                  |
+| `unrepostPost` (新規)  | `delete where author_id = me and repost_of = <id>`。0 件でも成功                                                                           |
+
+- 自己参照の埋め込みは列名で書く (4.3)。引用先 (親の向き) は列名だけの `quoted:quote_of(...)`。`posts!quote_of(...)` と書くと子の向き (この投稿を引用した行の一覧) になるので使わない。
 
 ### 5.4 クライアントの型
 

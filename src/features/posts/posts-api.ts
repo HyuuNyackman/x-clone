@@ -1,6 +1,9 @@
 import { removeImages, uploadImage } from '@/features/media/media-api';
 import type { ProcessedImage } from '@/features/media/image-processing';
+import { isDeletedQuote, QUOTE_DELETED_MESSAGE, type DeletedQuote } from '@/features/posts/quote';
 import { supabase } from '@/lib/supabase';
+
+export { isDeletedQuote, QUOTE_DELETED_MESSAGE, type DeletedQuote };
 
 export type PostMedia = { storageKey: string; width: number; height: number };
 
@@ -17,6 +20,8 @@ export type QuotedPost = {
   createdAt: string;
   author: PostAuthor;
   media: PostMedia[];
+  // 引用先もまた引用なら true。埋め込みは 1 段だけなので、中の引用は「引用を含む投稿」とだけ出す。
+  isQuote: boolean;
 };
 
 // 一覧の 1 行 (エントリ) と、表示する投稿 (ADR-0040、設計メモ 5.4)。
@@ -40,8 +45,10 @@ export type Post = {
   author: PostAuthor;
   // 表示順。画像がなければ空配列。
   media: PostMedia[];
-  // 引用先。引用でない (または引用先が消えた) ときは null。消えた引用の区別は XCL-177 (is_quote)。
-  quote: QuotedPost | null;
+  // 引用の投稿か (作成時に DB が立てる。引用先が消えても true のまま)。
+  isQuote: boolean;
+  // 引用でない: null / 引用先が消えた: { deleted: true } / ある: 埋め込みの中身 (設計メモ 5.4)。
+  quote: QuotedPost | DeletedQuote | null;
 };
 
 type ProfileEmbed = { handle: string; display_name: string; avatar_url: string | null };
@@ -53,6 +60,7 @@ type PostRow = {
   author_id: string;
   body: string;
   created_at: string;
+  is_quote?: boolean | null;
   reply_count: number;
   like_count: number;
   repost_count: number;
@@ -67,6 +75,7 @@ type PostRow = {
     author_id: string;
     body: string;
     created_at: string;
+    is_quote?: boolean | null;
     profiles: ProfileEmbed | null;
     post_media?: MediaRow[] | null;
   } | null;
@@ -83,10 +92,12 @@ function toMedia(rows: MediaRow[] | null | undefined): PostMedia[] {
 const MEDIA_COLUMNS = 'post_media(storage_key, width, height, sort_order)';
 const AUTHOR_COLUMNS = 'profiles!posts_author_id_fkey(handle, display_name, avatar_url)';
 
-// テーブルを直接読むときの列。my_repost は posts!repost_of (この投稿をリポストした行)、
-// quoted は quote_of (この投稿の引用先) の埋め込み。my_repost は自己参照の FK なので、FK 名ではなく列名 (repost_of) で向きを決める
-// (FK 名だと親・子の両方に当たり、PostgREST が曖昧と判断する)。likes と my_repost は自分の行だけに絞って使う (withMine)。
-const COLUMNS = `id, repost_of, author_id, body, created_at, reply_count, like_count, repost_count, likes(user_id), my_repost:posts!repost_of(id), ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS}, quoted:quote_of(id, author_id, body, created_at, ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS})`;
+// テーブルを直接読むときの列。posts には自分自身への FK が 3 本あるので、FK 名ではなく列名で向きを決める
+// (FK 名だと親・子の両方に当たり、PostgREST が曖昧と判断する)。
+// - my_repost: posts!repost_of (この投稿を repost_of に持つ行 = この投稿のリポスト)。自分の行だけに絞って使う。
+// - quoted: quote_of (この行の quote_of が指す投稿 = 引用先)。posts!quote_of と書くと逆向き
+//   (この投稿を引用した行の一覧) になるので、列名だけで書く。
+const COLUMNS = `id, repost_of, author_id, body, created_at, is_quote, reply_count, like_count, repost_count, likes(user_id), my_repost:posts!repost_of(id), ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS}, quoted:quote_of(id, author_id, body, created_at, is_quote, ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS})`;
 
 // ログインしていないとき、likes の埋め込みを 0 件にするためのダミー (どの user_id にも一致しない)。
 const NO_USER = '00000000-0000-0000-0000-000000000000';
@@ -110,6 +121,7 @@ export type EntryRow = {
   author_id: string;
   body: string;
   created_at: string;
+  is_quote: boolean | null;
   handle: string;
   display_name: string;
   avatar_url: string | null;
@@ -125,6 +137,7 @@ export type EntryRow = {
   quoted_avatar_url: string | null;
   quoted_body: string | null;
   quoted_created_at: string | null;
+  quoted_is_quote: boolean | null;
 };
 
 function toAuthor(profile: ProfileEmbed | null | undefined): PostAuthor {
@@ -135,8 +148,17 @@ function toAuthor(profile: ProfileEmbed | null | undefined): PostAuthor {
   };
 }
 
+// 引用でない: null / 引用先が消えた: { deleted: true } / ある: 中身。
+// 引用先が消えると quote_of が null (set null) になり、埋め込みも null になる。is_quote だけが残る。
+function toQuote(isQuote: boolean, quoted: QuotedPost | null): Post['quote'] {
+  if (quoted) return quoted;
+  return isQuote ? { deleted: true } : null;
+}
+
 function toPost(row: PostRow): Post {
   const q = row.quoted;
+  // is_quote を読まない古い形の行でも、引用先があれば引用として扱う。
+  const isQuote = Boolean(row.is_quote) || Boolean(q);
   return {
     id: row.id,
     // テーブルを直接読む経路では、エントリは投稿そのもの。
@@ -153,21 +175,28 @@ function toPost(row: PostRow): Post {
     repostedByMe: (row.my_repost?.length ?? 0) > 0,
     author: toAuthor(row.profiles),
     media: toMedia(row.post_media),
-    quote: q
-      ? {
-          id: q.id,
-          authorId: q.author_id,
-          body: q.body,
-          createdAt: q.created_at,
-          author: toAuthor(q.profiles),
-          media: toMedia(q.post_media),
-        }
-      : null,
+    isQuote,
+    quote: toQuote(
+      isQuote,
+      q
+        ? {
+            id: q.id,
+            authorId: q.author_id,
+            body: q.body,
+            createdAt: q.created_at,
+            author: toAuthor(q.profiles),
+            media: toMedia(q.post_media),
+            isQuote: Boolean(q.is_quote),
+          }
+        : null,
+    ),
   };
 }
 
 // RPC のエントリの行を Post にする。画像は後から attachMedia で付ける。
 export function entryToPost(row: EntryRow): Post {
+  const hasQuoted = Boolean(row.quote_of && row.quoted_author_id);
+  const isQuote = Boolean(row.is_quote) || hasQuoted;
   return {
     id: row.id,
     entryId: row.entry_id,
@@ -189,12 +218,14 @@ export function entryToPost(row: EntryRow): Post {
     repostedByMe: row.reposted_by_me,
     author: { handle: row.handle, displayName: row.display_name, avatarUrl: row.avatar_url },
     media: [],
-    // 引用先が消えると quote_of が null になり、quoted_* も null になる。
-    quote:
-      row.quote_of && row.quoted_author_id
+    isQuote,
+    // 引用先が消えると quote_of が null になり、quoted_* も null になる (is_quote は true のまま)。
+    quote: toQuote(
+      isQuote,
+      hasQuoted
         ? {
-            id: row.quote_of,
-            authorId: row.quoted_author_id,
+            id: row.quote_of ?? '',
+            authorId: row.quoted_author_id ?? '',
             body: row.quoted_body ?? '',
             createdAt: row.quoted_created_at ?? '',
             author: {
@@ -203,15 +234,25 @@ export function entryToPost(row: EntryRow): Post {
               avatarUrl: row.quoted_avatar_url ?? null,
             },
             media: [],
+            isQuote: Boolean(row.quoted_is_quote),
           }
         : null,
+    ),
   };
 }
 
 // RPC の結果には画像が含まれないので、post_media をまとめて 1 回で読んで付ける (引用先の分も)。
 export async function attachMedia(posts: Post[]): Promise<void> {
   if (posts.length === 0) return;
-  const ids = [...new Set(posts.flatMap((p) => (p.quote ? [p.id, p.quote.id] : [p.id])))];
+  const quoted = (p: Post) => (p.quote && !isDeletedQuote(p.quote) ? p.quote : null);
+  const ids = [
+    ...new Set(
+      posts.flatMap((p) => {
+        const q = quoted(p);
+        return q ? [p.id, q.id] : [p.id];
+      }),
+    ),
+  ];
   const { data, error } = await supabase
     .from('post_media')
     .select('post_id, storage_key, width, height, sort_order')
@@ -223,7 +264,8 @@ export async function attachMedia(posts: Post[]): Promise<void> {
   }
   for (const post of posts) {
     post.media = toMedia(byPost.get(post.id));
-    if (post.quote) post.quote.media = toMedia(byPost.get(post.quote.id));
+    const q = quoted(post);
+    if (q) q.media = toMedia(byPost.get(q.id));
   }
 }
 
@@ -316,14 +358,18 @@ export async function fetchRepliesPage(
   return toPage(((data ?? []) as unknown as PostRow[]).map(toPost), limit);
 }
 
+// 投稿の参照先。リプライか引用のどちらか 1 つだけ (posts_single_kind)。
+export type PostReference = { replyTo?: string; quoteOf?: string };
+
 // 投稿を作る。画像があれば、自分のフォルダへアップロードして post_media に紐付ける。
 // 途中で失敗したら、作った投稿とアップロード済みの画像を片付ける。
 export async function createPost(
   authorId: string,
   body: string,
-  replyTo?: string,
+  { replyTo, quoteOf }: PostReference = {},
   images: ProcessedImage[] = [],
 ): Promise<Post> {
+  if (replyTo && quoteOf) throw new Error('リプライと引用は同時にできません');
   const keys: string[] = [];
   try {
     for (const image of images) keys.push(await uploadImage('post-media', authorId, image));
@@ -334,11 +380,18 @@ export async function createPost(
 
   const { data, error } = await supabase
     .from('posts')
-    .insert({ author_id: authorId, body, ...(replyTo ? { reply_to: replyTo } : {}) })
+    .insert({
+      author_id: authorId,
+      body,
+      ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(quoteOf ? { quote_of: quoteOf } : {}),
+    })
     .select(COLUMNS)
     .single();
   if (error) {
     await removeImages('post-media', keys);
+    // 引用先が送信の前に消えていると、quote_of の FK 違反 (23503) になる。
+    if (quoteOf && error.code === '23503') throw new Error(QUOTE_DELETED_MESSAGE);
     throw new Error(`投稿できませんでした: ${error.message}`);
   }
   const post = toPost(data as unknown as PostRow);

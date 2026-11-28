@@ -10,6 +10,9 @@ describe('notificationMessage', () => {
     expect(notificationMessage({ type: 'repost', actor })).toBe(
       'Bob さんがあなたの投稿をリポストしました',
     );
+    expect(notificationMessage({ type: 'quote', actor })).toBe(
+      'Bob さんがあなたの投稿を引用しました',
+    );
   });
 
   it('表示名が空なら handle を使う', () => {

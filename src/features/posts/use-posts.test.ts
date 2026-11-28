@@ -5,6 +5,7 @@ import {
   authorIdsOf,
   flattenTimeline,
   removeAuthorPosts,
+  markQuoteDeleted,
   removePost,
 } from '@/features/posts/use-posts';
 import type { Post, TimelinePage } from '@/features/posts/posts-api';
@@ -26,6 +27,7 @@ const post = (id: string): Post => ({
   repostedByMe: false,
   author: { handle: 'a', displayName: 'A', avatarUrl: null },
   media: [],
+  isQuote: false,
   quote: null,
 });
 const page = (...ids: string[]): TimelinePage => ({ posts: ids.map(post), nextCursor: null });
@@ -152,5 +154,35 @@ describe('removePost', () => {
     };
     expect(removePost(data, 'b')?.pages[0].posts.map((x) => x.entryId)).toEqual(['a']);
     expect(removePost(undefined, 'b')).toBeUndefined();
+  });
+});
+
+describe('markQuoteDeleted', () => {
+  const quoted = {
+    id: 'q1',
+    authorId: 'u3',
+    body: '元',
+    createdAt: '2026-11-24T00:00:00Z',
+    author: { handle: 'c', displayName: 'C', avatarUrl: null },
+    media: [],
+    isQuote: false,
+  };
+
+  it('消した投稿を引用している投稿は、引用を残して { deleted: true } にする', () => {
+    const quoting = { ...post('a'), isQuote: true, quote: quoted };
+    expect(markQuoteDeleted(quoting, 'q1')).toMatchObject({ id: 'a', quote: { deleted: true } });
+    expect(markQuoteDeleted(quoting, 'other')).toBe(quoting);
+    expect(markQuoteDeleted(post('b'), 'q1')).toEqual(post('b'));
+  });
+
+  it('removePost は、消した投稿を外し、それを引用した投稿は残す', () => {
+    const data = {
+      pages: [
+        { posts: [post('q1'), { ...post('a'), isQuote: true, quote: quoted }], nextCursor: null },
+      ],
+    };
+    const posts = removePost(data, 'q1')?.pages[0].posts;
+    expect(posts?.map((p) => p.id)).toEqual(['a']);
+    expect(posts?.[0].quote).toEqual({ deleted: true });
   });
 });

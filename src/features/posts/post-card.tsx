@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 
@@ -5,6 +6,7 @@ import { Avatar } from '@/components/avatar';
 import { Icon, type IconName, useIconColors } from '@/components/icon';
 import { PostImages } from '@/features/posts/post-images';
 import type { Post } from '@/features/posts/posts-api';
+import { QuotedPostEmbed } from '@/features/posts/quoted-post';
 import { confirm } from '@/lib/confirm';
 
 type ActionColor = 'like' | 'repost' | 'primary';
@@ -80,11 +82,12 @@ type RepostMenuProps = {
   reposted: boolean;
   onClose: () => void;
   onSelect: () => void;
+  onQuote: () => void;
 };
 
 // リポストのメニュー (設計メモ 3.1)。Alert・ActionSheetIOS は Web で動かないので Modal で作る。
-// Android の戻るボタンは onRequestClose で閉じる。引用の項目は XCL-148 で足す。
-function RepostMenu({ visible, reposted, onClose, onSelect }: RepostMenuProps) {
+// Android の戻るボタンは onRequestClose で閉じる。
+function RepostMenu({ visible, reposted, onClose, onSelect, onQuote }: RepostMenuProps) {
   return (
     <Modal transparent animationType="fade" visible={visible} onRequestClose={onClose}>
       <Pressable
@@ -102,6 +105,14 @@ function RepostMenu({ visible, reposted, onClose, onSelect }: RepostMenuProps) {
             <Text className={`text-base font-bold ${reposted ? 'text-danger' : 'text-foreground'}`}>
               {reposted ? 'リポストを取り消す' : 'リポスト'}
             </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="引用する"
+            onPress={onQuote}
+            className="py-3"
+          >
+            <Text className="text-base font-bold text-foreground">引用</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -283,6 +294,12 @@ export function PostCard({
           </View>
           <Text className="text-base text-foreground">{post.body}</Text>
           <PostImages media={post.media} />
+          {post.quote ? (
+            <QuotedPostEmbed
+              quote={post.quote}
+              onPress={(id) => router.push({ pathname: '/post/[id]', params: { id } })}
+            />
+          ) : null}
           <View className="flex-row items-center gap-6">
             {actions.map((action) => (
               <PostAction key={action.id} {...action} />
@@ -298,6 +315,10 @@ export function PostCard({
           onSelect={() => {
             setMenuOpen(false);
             onToggleRepost(post.id, !post.repostedByMe);
+          }}
+          onQuote={() => {
+            setMenuOpen(false);
+            router.push({ pathname: '/compose', params: { quote: post.id } });
           }}
         />
       ) : null}

@@ -38,6 +38,7 @@ const post = (id: string, entryId = id, over: Partial<Post> = {}): Post => ({
   repostedByMe: false,
   author: { handle: 'a', displayName: 'A', avatarUrl: null },
   media: [],
+  isQuote: false,
   quote: null,
   ...over,
 });
