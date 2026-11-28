@@ -23,9 +23,21 @@ async function expectHomeLoaded(page: Page) {
   await expect(page.getByTestId('timeline-error')).toHaveCount(0);
 }
 
+// ログアウトを押し、出た確認に答える。別のダイアログを誤って受けないよう、文にログアウトを含むものだけ受ける。
+async function pressSignOut(page: Page, answer: 'accept' | 'dismiss' = 'accept') {
+  let message = '';
+  page.once('dialog', async (dialog) => {
+    message = dialog.message();
+    if (answer === 'accept' && message.includes('ログアウト')) await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await page.getByRole('button', { name: 'ログアウト' }).click();
+  await expect.poll(() => message).toContain('ログアウト');
+}
+
 async function signOut(page: Page) {
   await page.getByRole('tab', { name: '設定', exact: true }).click();
-  await page.getByRole('button', { name: 'ログアウト' }).click();
+  await pressSignOut(page);
 }
 
 test('未ログインで開くと、ログイン画面に移る', async ({ page }) => {
@@ -45,9 +57,20 @@ test('ログアウトすると、ログイン画面に戻る', async ({ page }) 
   await expect(page).toHaveURL(/\/home$/);
 
   await page.getByRole('tab', { name: '設定', exact: true }).click();
-  await expect(page.getByText(`ログイン中: ${email}`)).toBeVisible();
-  await page.getByRole('button', { name: 'ログアウト' }).click();
+  await expect(page.getByText(email)).toBeVisible();
+  await pressSignOut(page);
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test('ログアウトの確認でキャンセルすると、ログインしたまま設定画面に残る', async ({ page }) => {
+  const email = uniqueEmail();
+  await signUp(page, email);
+  await expect(page).toHaveURL(/\/home$/);
+
+  await page.getByRole('tab', { name: '設定', exact: true }).click();
+  await pressSignOut(page, 'dismiss');
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByText(email)).toBeVisible();
 });
 
 test('ログアウトした後に、ブラウザの「戻る」でホームに戻れない', async ({ page }) => {
