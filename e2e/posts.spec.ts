@@ -271,6 +271,7 @@ test('リポストすると、フォロー中に見出しつきで出て、取�
   await page.getByRole('button', { name: '投稿を作成' }).click();
   await page.getByLabel('本文').fill(text);
   await page.getByRole('button', { name: '投稿する' }).click();
+  await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByText(text)).toBeVisible();
 
   const eveContext = await browser.newContext();
