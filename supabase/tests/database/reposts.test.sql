@@ -1,6 +1,6 @@
 -- リポストの二重防止・リポスト数・参照先の検査・通知を確かめる (XCL-175)。
 -- 対象のマイグレーション: 20261129110000_add_reposts.sql
--- 設計メモ: docs/design/repost-and-quote.md の 10.1 (リポストの 1〜10)
+-- 設計メモ: docs/design/repost-and-quote.md の 10.1 (リポストの 1〜10。11〜16 の RPC は post_entries.test.sql)
 -- 実行: supabase test db (トランザクションの中で動き、最後に rollback する)
 
 begin;
