@@ -31,5 +31,27 @@ export const themeVars = {
   light: vars(light),
 };
 
-// ネイティブ側 (StatusBar など) は CSS 変数を読めないため、背景色だけ HEX でも持つ
-export const backgroundHex = { dark: '#000000', light: '#ffffff' } as const;
+type ColorToken = keyof typeof dark extends `--color-${infer Name}` ? Name : never;
+
+// 「R G B」を「#rrggbb」にする
+function toHex(channels: string) {
+  return `#${channels
+    .split(' ')
+    .map((value) => Number(value).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+function toHexColors(palette: typeof dark | typeof light) {
+  return Object.fromEntries(
+    Object.entries(palette).map(([name, channels]) => [
+      name.replace('--color-', ''),
+      toHex(channels),
+    ]),
+  ) as Record<ColorToken, string>;
+}
+
+// ネイティブ側 (StatusBar・React Navigation など) は CSS 変数を読めないため、同じ色を HEX でも持つ
+export const colorHex = {
+  dark: toHexColors(dark),
+  light: toHexColors(light),
+};
