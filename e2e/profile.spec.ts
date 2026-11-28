@@ -31,15 +31,24 @@ test('設定した内容が DB に保存され、再読み込みしても保た�
   await setupProfile(page, handle, 'Alice');
 
   await page.getByRole('tab', { name: 'プロフィール', exact: true }).click();
+  await expect(page.getByText(`@${handle}`)).toBeVisible();
+  await expect(page.getByText('まだ投稿がありません')).toBeVisible();
+
+  await page.getByRole('button', { name: 'プロフィールを編集' }).click();
+  await expect(page).toHaveURL(/\/profile-edit$/);
   await expect(page.getByLabel('ハンドル')).toHaveValue(handle);
   await expect(page.getByLabel('表示名')).toHaveValue('Alice');
 
   await page.getByLabel('表示名').fill('Alice Edited');
   await page.getByLabel('自己紹介').fill('こんにちは');
   await page.getByRole('button', { name: '保存する' }).click();
-  await expect(page.getByText('保存しました')).toBeVisible();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByText('Alice Edited')).toBeVisible();
+  await expect(page.getByText('こんにちは')).toBeVisible();
 
   await page.reload();
+  await expect(page.getByText('Alice Edited')).toBeVisible();
+  await page.getByRole('button', { name: 'プロフィールを編集' }).click();
   await expect(page.getByLabel('ハンドル')).toHaveValue(handle);
   await expect(page.getByLabel('表示名')).toHaveValue('Alice Edited');
   await expect(page.getByLabel('自己紹介')).toHaveValue('こんにちは');

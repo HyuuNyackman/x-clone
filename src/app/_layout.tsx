@@ -38,6 +38,7 @@ function RootStack() {
         <Stack.Protected guard={isLoggedIn}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="profile-setup" />
+          <Stack.Screen name="profile-edit" />
           <Stack.Screen name="post/[id]" />
           <Stack.Screen name="user/[handle]" />
           <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
