@@ -23,7 +23,9 @@ import {
   followUser,
   likePost,
   removeBookmark,
+  repostPost,
   unfollowUser,
+  unrepostPost,
   unlikePost,
   type BookmarkCursor,
   type Post,
@@ -188,6 +190,16 @@ export function applyLike(post: Post, liked: boolean): Post {
   return { ...post, likedByMe: liked, likeCount: Math.max(post.likeCount + (liked ? 1 : -1), 0) };
 }
 
+// リポストの表示を 1 つの投稿に反映する (カウンタは reposted に合わせて ±1、0 未満にはしない)。
+export function applyRepost(post: Post, reposted: boolean): Post {
+  if (post.repostedByMe === reposted) return post;
+  return {
+    ...post,
+    repostedByMe: reposted,
+    repostCount: Math.max(post.repostCount + (reposted ? 1 : -1), 0),
+  };
+}
+
 export const postKey = (postId: string) => ['posts', 'detail', postId] as const;
 export const repliesKey = (postId: string) => ['posts', 'replies', postId] as const;
 
@@ -341,6 +353,62 @@ export function useToggleLike() {
         queryClient.invalidateQueries({ queryKey: postKey(postId) }),
         queryClient.invalidateQueries({ queryKey: ['posts', 'replies'] }),
         queryClient.invalidateQueries({ queryKey: ['posts', 'user'] }),
+      ]),
+  });
+}
+
+type RepostVariables = { postId: string; reposted: boolean };
+
+// リポスト・取り消し。押した瞬間に、同じ id の投稿 (どのエントリでも) の数と状態を変え、失敗したら戻す。
+// 操作は scope で直列にする。完了後は、フォロー中のタイムラインと自分のプロフィールの一覧を取り直す
+// (自分のリポストのエントリが増減するため)。
+export function useToggleRepost() {
+  const userId = useAuthStore((state) => state.session?.user.id);
+  const queryClient = useQueryClient();
+  const listPrefixes = [timelineKey, ['posts', 'replies'], ['posts', 'user']] as const;
+  const detailPrefix = ['posts', 'detail'] as const;
+  const bookmarksPrefix = ['bookmarks', 'list'] as const;
+
+  return useMutation({
+    scope: { id: 'repost' },
+    mutationFn: ({ postId, reposted }: RepostVariables) => {
+      if (!userId) throw new Error('ログインしていません');
+      return reposted ? repostPost(userId, postId) : unrepostPost(userId, postId);
+    },
+    onMutate: async ({ postId, reposted }) => {
+      const listKeys = [...listPrefixes, bookmarksPrefix];
+      await Promise.all([
+        ...listKeys.map((queryKey) => queryClient.cancelQueries({ queryKey })),
+        queryClient.cancelQueries({ queryKey: detailPrefix }),
+      ]);
+      const previous = [
+        ...listKeys.flatMap((queryKey) => queryClient.getQueriesData<TimelineData>({ queryKey })),
+        ...queryClient.getQueriesData<Post | null>({ queryKey: detailPrefix }),
+      ];
+      const update = (post: Post) => (post.id === postId ? applyRepost(post, reposted) : post);
+      const updatePages = (old: TimelineData | undefined) =>
+        old && {
+          ...old,
+          pages: old.pages.map((page) => ({ ...page, posts: page.posts.map(update) })),
+        };
+      for (const queryKey of listKeys) {
+        queryClient.setQueriesData<TimelineData>({ queryKey }, updatePages);
+      }
+      queryClient.setQueriesData<Post | null>({ queryKey: detailPrefix }, (old) =>
+        old ? update(old) : old,
+      );
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      for (const [key, data] of context?.previous ?? []) queryClient.setQueryData(key, data);
+    },
+    onSettled: (_data, _error, { postId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: followingTimelineKey }),
+        queryClient.invalidateQueries({ queryKey: ['posts', 'user'] }),
+        queryClient.invalidateQueries({ queryKey: postKey(postId) }),
+        queryClient.invalidateQueries({ queryKey: ['posts', 'replies'] }),
+        queryClient.invalidateQueries({ queryKey: bookmarksPrefix }),
       ]),
   });
 }

@@ -12,6 +12,7 @@ import {
   useDeletePost,
   useToggleBookmark,
   useToggleLike,
+  useToggleRepost,
   useUserPosts,
 } from '@/features/posts/use-posts';
 import { ProfileHeader } from '@/features/profile/profile-header';
@@ -28,6 +29,7 @@ export default function ProfileScreen() {
   const posts = useUserPosts(me?.id);
   const postList = useMemo(() => flattenTimeline(posts.data), [posts.data]);
   const toggleLike = useToggleLike();
+  const toggleRepost = useToggleRepost();
   const deletePost = useDeletePost();
   const toggleBookmark = useToggleBookmark();
   const bookmarkedIds = useBookmarkedIds().data;
@@ -48,7 +50,7 @@ export default function ProfileScreen() {
       <ErrorMessages kind="load" errors={[profile.error, counts.error, posts.error]} />
       <ErrorMessages
         kind="action"
-        errors={[toggleLike.error, deletePost.error, toggleBookmark.error]}
+        errors={[toggleLike.error, toggleRepost.error, deletePost.error, toggleBookmark.error]}
       />
       {me ? (
         <View accessibilityRole="tablist" className="flex-row border-b border-border">
@@ -87,6 +89,8 @@ export default function ProfileScreen() {
             canDelete={item.authorId === myId}
             onDelete={(id) => deletePost.mutate(id)}
             onToggleLike={(postId, liked) => toggleLike.mutate({ postId, liked })}
+            onToggleRepost={(postId, reposted) => toggleRepost.mutate({ postId, reposted })}
+            currentUserId={myId}
             bookmarked={bookmarkedSet.has(item.id)}
             onToggleBookmark={
               myId

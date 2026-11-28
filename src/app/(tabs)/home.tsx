@@ -18,6 +18,7 @@ import {
   useToggleBookmark,
   useToggleFollow,
   useToggleLike,
+  useToggleRepost,
   type TimelineTab,
 } from '@/features/posts/use-posts';
 import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
@@ -33,6 +34,7 @@ export default function HomeScreen() {
   const timeline = useTimeline(tab);
   const deletePost = useDeletePost();
   const toggleLike = useToggleLike();
+  const toggleRepost = useToggleRepost();
   const toggleFollow = useToggleFollow();
   const toggleBookmark = useToggleBookmark();
   const bookmarkedIds = useBookmarkedIds().data;
@@ -68,7 +70,13 @@ export default function HomeScreen() {
       <ErrorMessages kind="load" testID="timeline-error" errors={[timeline.error]} />
       <ErrorMessages
         kind="action"
-        errors={[toggleLike.error, toggleBookmark.error, toggleFollow.error, deletePost.error]}
+        errors={[
+          toggleLike.error,
+          toggleRepost.error,
+          toggleBookmark.error,
+          toggleFollow.error,
+          deletePost.error,
+        ]}
       />
       <FlashList
         testID="timeline-list"
@@ -84,6 +92,12 @@ export default function HomeScreen() {
                 ? undefined
                 : (postId, liked) => toggleLike.mutate({ postId, liked })
             }
+            onToggleRepost={
+              item.id.startsWith('optimistic-')
+                ? undefined
+                : (postId, reposted) => toggleRepost.mutate({ postId, reposted })
+            }
+            currentUserId={userId}
             bookmarked={bookmarkedSet.has(item.id)}
             onToggleBookmark={
               item.id.startsWith('optimistic-')

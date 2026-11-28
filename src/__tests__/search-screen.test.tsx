@@ -9,6 +9,7 @@ import {
   useDeletePost,
   useToggleBookmark,
   useToggleLike,
+  useToggleRepost,
 } from '@/features/posts/use-posts';
 import { useSearchPosts, useSearchUsers } from '@/features/search/use-search';
 
@@ -18,6 +19,7 @@ jest.mock('@/features/posts/use-posts', () => ({
   useDeletePost: jest.fn(),
   useToggleBookmark: jest.fn(),
   useToggleLike: jest.fn(),
+  useToggleRepost: jest.fn(),
 }));
 jest.mock('@/features/search/use-search', () => ({
   ...jest.requireActual('@/features/search/use-search'),
@@ -78,6 +80,7 @@ beforeEach(() => {
     refetch: refetchUsers,
   } as never);
   jest.mocked(useToggleLike).mockReturnValue({ mutate: jest.fn(), isError: false } as never);
+  jest.mocked(useToggleRepost).mockReturnValue({ mutate: jest.fn(), isError: false } as never);
   jest.mocked(useDeletePost).mockReturnValue({ mutate: jest.fn() } as never);
   jest.mocked(useBookmarkedIds).mockReturnValue({ data: ['p1'] } as never);
   jest

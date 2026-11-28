@@ -12,6 +12,7 @@ import {
   useToggleBookmark,
   useToggleFollow,
   useToggleLike,
+  useToggleRepost,
 } from '@/features/posts/use-posts';
 
 jest.mock('@/features/auth/auth-store', () => ({ useAuthStore: jest.fn() }));
@@ -25,6 +26,7 @@ jest.mock('@/features/posts/use-posts', () => ({
   useToggleBookmark: jest.fn(),
   useToggleFollow: jest.fn(),
   useToggleLike: jest.fn(),
+  useToggleRepost: jest.fn(),
 }));
 // flash-list は ESM のままで jest が読めないので、同じ props を受ける FlatList に差し替える。
 jest.mock('@shopify/flash-list', () => ({
@@ -80,6 +82,7 @@ function setup(
     ({ mutate: jest.fn(), isError: error !== undefined, error: error ?? null }) as never;
   jest.mocked(useDeletePost).mockReturnValue(mutation(errors.remove));
   jest.mocked(useToggleLike).mockReturnValue(mutation(errors.like));
+  jest.mocked(useToggleRepost).mockReturnValue({ mutate: jest.fn(), isError: false } as never);
   jest.mocked(useToggleFollow).mockReturnValue(mutation(errors.follow));
   jest.mocked(useToggleBookmark).mockReturnValue(mutation(errors.bookmark));
   jest.mocked(useBookmarkedIds).mockReturnValue({ data: [] } as never);
@@ -102,6 +105,24 @@ describe('ホーム画面', () => {
     await renderRouter(routes, { initialUrl: '/home' });
     expect(screen.getByText('投稿 1')).toBeTruthy();
     expect(screen.getByText('投稿 2')).toBeTruthy();
+  });
+
+  it('他人の投稿のリポストには削除ボタンを出さず、元の投稿が自分のときだけ出す', async () => {
+    const reposted = (n: number, authorId: string): Post => ({
+      ...post(n),
+      entryId: `r${n}`,
+      authorId,
+      repostedBy: { id: 'u3', handle: 'carol', displayName: 'Carol' },
+    });
+    setup({
+      data: {
+        pages: [{ posts: [reposted(1, 'u2'), reposted(2, 'u1')], nextCursor: null }],
+        pageParams: [null],
+      },
+    });
+    await renderRouter(routes, { initialUrl: '/home' });
+    expect(screen.getAllByText('Carol さんがリポスト')).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: '投稿を削除' })).toHaveLength(1);
   });
 
   it('タイムラインの読み込みに失敗すると、その文を出す', async () => {

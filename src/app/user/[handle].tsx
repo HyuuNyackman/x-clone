@@ -14,6 +14,7 @@ import {
   useToggleBookmark,
   useToggleFollow,
   useToggleLike,
+  useToggleRepost,
   useUserPosts,
 } from '@/features/posts/use-posts';
 import { ProfileHeader } from '@/features/profile/profile-header';
@@ -37,6 +38,7 @@ export default function UserProfileScreen() {
   const followingIds = useFollowingIds(profileIds).data;
   const toggleFollow = useToggleFollow();
   const toggleLike = useToggleLike();
+  const toggleRepost = useToggleRepost();
   const toggleBookmark = useToggleBookmark();
   const bookmarkedIds = useBookmarkedIds().data;
   const bookmarkedSet = useMemo(() => new Set(bookmarkedIds ?? []), [bookmarkedIds]);
@@ -111,6 +113,8 @@ export default function UserProfileScreen() {
             canDelete={false}
             onDelete={noop}
             onToggleLike={(postId, liked) => toggleLike.mutate({ postId, liked })}
+            onToggleRepost={(postId, reposted) => toggleRepost.mutate({ postId, reposted })}
+            currentUserId={myId}
             bookmarked={bookmarkedSet.has(item.id)}
             onToggleBookmark={
               myId

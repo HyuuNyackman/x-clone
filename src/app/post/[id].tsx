@@ -20,6 +20,7 @@ import {
   useReplyToPost,
   useToggleBookmark,
   useToggleLike,
+  useToggleRepost,
 } from '@/features/posts/use-posts';
 
 // 描画で例外が出たら、白い画面の代わりにエラーの画面を出す。
@@ -34,7 +35,10 @@ export default function PostDetailScreen() {
   const replies = useReplies(id);
   const reply = useReplyToPost(id);
   const toggleLike = useToggleLike();
+  const toggleRepost = useToggleRepost();
   const onToggleLike = (postId: string, liked: boolean) => toggleLike.mutate({ postId, liked });
+  const onToggleRepost = (postId: string, reposted: boolean) =>
+    toggleRepost.mutate({ postId, reposted });
   const userId = useAuthStore((state) => state.session?.user.id);
   const toggleBookmark = useToggleBookmark();
   const bookmarkedIds = useBookmarkedIds().data;
@@ -70,6 +74,8 @@ export default function PostDetailScreen() {
           canDelete={false}
           onDelete={noop}
           onToggleLike={onToggleLike}
+          onToggleRepost={onToggleRepost}
+          currentUserId={userId}
           bookmarked={bookmarkedSet.has(post.data.id)}
           onToggleBookmark={onToggleBookmark}
         />
@@ -78,7 +84,10 @@ export default function PostDetailScreen() {
         <Text className="px-4 py-6 text-center text-muted">投稿が見つかりません</Text>
       ) : null}
       <ErrorMessages kind="load" errors={[post.error, replies.error]} />
-      <ErrorMessages kind="action" errors={[toggleLike.error, toggleBookmark.error]} />
+      <ErrorMessages
+        kind="action"
+        errors={[toggleLike.error, toggleRepost.error, toggleBookmark.error]}
+      />
       {post.data ? (
         <View className="gap-3 border-b border-border px-4 py-3">
           <TextField control={control} name="body" label="返信" multiline />
@@ -116,6 +125,8 @@ export default function PostDetailScreen() {
             canDelete={false}
             onDelete={noop}
             onToggleLike={item.id.startsWith('optimistic-') ? undefined : onToggleLike}
+            onToggleRepost={item.id.startsWith('optimistic-') ? undefined : onToggleRepost}
+            currentUserId={userId}
             bookmarked={bookmarkedSet.has(item.id)}
             onToggleBookmark={item.id.startsWith('optimistic-') ? undefined : onToggleBookmark}
             onPress={

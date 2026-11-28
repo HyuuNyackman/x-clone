@@ -48,6 +48,8 @@ type ProfileEmbed = { handle: string; display_name: string; avatar_url: string |
 
 type PostRow = {
   id: string;
+  // リポスト行なら元の投稿の id。
+  repost_of?: string | null;
   author_id: string;
   body: string;
   created_at: string;
@@ -83,7 +85,7 @@ const AUTHOR_COLUMNS = 'profiles!posts_author_id_fkey(handle, display_name, avat
 
 // テーブルを直接読むときの列。my_repost は posts!repost_of (この投稿をリポストした行)、
 // quoted は quote_of (この投稿の引用先) の埋め込み。likes と my_repost は自分の行だけに絞って使う (withMine)。
-const COLUMNS = `id, author_id, body, created_at, reply_count, like_count, repost_count, likes(user_id), my_repost:posts!repost_of(id), ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS}, quoted:quote_of(id, author_id, body, created_at, ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS})`;
+const COLUMNS = `id, repost_of, author_id, body, created_at, reply_count, like_count, repost_count, likes(user_id), my_repost:posts!posts_repost_of_fkey(id), ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS}, quoted:quote_of(id, author_id, body, created_at, ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS})`;
 
 // ログインしていないとき、likes の埋め込みを 0 件にするためのダミー (どの user_id にも一致しない)。
 const NO_USER = '00000000-0000-0000-0000-000000000000';
@@ -284,7 +286,11 @@ export async function fetchPost(postId: string, userId?: string): Promise<Post |
     .eq('my_repost.author_id', userId ?? NO_USER)
     .maybeSingle();
   if (error) throw new Error(`投稿を読み込めませんでした: ${error.message}`);
-  return data ? toPost(data as unknown as PostRow) : null;
+  if (!data) return null;
+  const row = data as unknown as PostRow;
+  // リポスト行の id が渡されたら、元の投稿を読み直して返す (設計メモ 5.3)。
+  if (row.repost_of) return fetchPost(row.repost_of, userId);
+  return toPost(row);
 }
 
 // 投稿へのリプライを、古い順に 1 ページ読む。(created_at, id) のカーソルなので、重複も欠落も出ない。
@@ -381,6 +387,27 @@ export async function unlikePost(userId: string, postId: string): Promise<void> 
     .eq('user_id', userId)
     .eq('post_id', postId);
   if (error) throw new Error(`いいねを取り消せませんでした: ${error.message}`);
+}
+
+// リポストする。同じ人が同じ投稿を 2 回リポストすると部分一意インデックスで 23505 になるので、
+// すでにリポスト済みとして成功扱いにする。本文は空文字 (posts_body_required)。
+export async function repostPost(userId: string, postId: string): Promise<void> {
+  const { error } = await supabase
+    .from('posts')
+    .insert({ author_id: userId, repost_of: postId, body: '' });
+  if (error && error.code !== '23505') {
+    throw new Error(`リポストできませんでした: ${error.message}`);
+  }
+}
+
+// リポストを取り消す (自分のリポスト行を消す)。無い行の delete は 0 件で成功するので、二重に取り消しても安全。
+export async function unrepostPost(userId: string, postId: string): Promise<void> {
+  const { error } = await supabase
+    .from('posts')
+    .delete()
+    .eq('author_id', userId)
+    .eq('repost_of', postId);
+  if (error) throw new Error(`リポストを取り消せませんでした: ${error.message}`);
 }
 
 // 自分がフォローしている人の id のうち、authorIds に含まれるもの。

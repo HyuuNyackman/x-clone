@@ -258,3 +258,45 @@ test('画像付きで投稿すると、タイムラインに画像が出る', as
   await page.reload();
   await expect(page.getByLabel('投稿の画像').first()).toBeVisible();
 });
+
+// 2 人目 (Eve) が 1 人目 (Dora) の投稿をリポストし、Dora が Eve をフォローすると、
+// Dora のフォロー中に見出しつきで出る。取り消すと消える。
+test('リポストすると、フォロー中に見出しつきで出て、取り消すと消える', async ({
+  page,
+  browser,
+}) => {
+  await signUpOnly(page, uniqueEmail());
+  await setupProfile(page, uniqueHandle(), 'Dora');
+  const text = `repost 元 ${Date.now()}`;
+  await page.getByRole('button', { name: '投稿を作成' }).click();
+  await page.getByLabel('本文').fill(text);
+  await page.getByRole('button', { name: '投稿する' }).click();
+  await expect(page.getByText(text)).toBeVisible();
+
+  const eveContext = await browser.newContext();
+  const eve = await eveContext.newPage();
+  await signUpOnly(eve, uniqueEmail());
+  const eveHandle = uniqueHandle();
+  await setupProfile(eve, eveHandle, 'Eve');
+  await expect(eve.getByText(text)).toBeVisible();
+  await eve.getByRole('button', { name: 'リポストする' }).first().click();
+  await eve.getByRole('button', { name: 'リポストする' }).last().click();
+  await expect(eve.getByRole('button', { name: 'リポストを取り消す' })).toBeVisible();
+
+  // Dora が Eve をフォローする。
+  await page.goto(`/user/${eveHandle}`);
+  await page.getByRole('button', { name: 'フォロー', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'フォロー中', exact: true })).toBeVisible();
+  await page.goto('/home');
+  await page.getByRole('tab', { name: 'フォロー中' }).click();
+  await expect(page.getByText('Eve さんがリポスト')).toBeVisible();
+
+  // Eve が取り消すと、Dora のフォロー中から消える。
+  await eve.getByRole('button', { name: 'リポストを取り消す' }).first().click();
+  await eve.getByRole('button', { name: 'リポストを取り消す' }).last().click();
+  await expect(eve.getByRole('button', { name: 'リポストする' }).first()).toBeVisible();
+  await page.reload();
+  await page.getByRole('tab', { name: 'フォロー中' }).click();
+  await expect(page.getByText('Eve さんがリポスト')).toHaveCount(0);
+  await eveContext.close();
+});

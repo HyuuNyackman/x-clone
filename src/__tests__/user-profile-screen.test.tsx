@@ -10,6 +10,7 @@ import {
   useToggleBookmark,
   useToggleFollow,
   useToggleLike,
+  useToggleRepost,
   useUserPosts,
 } from '@/features/posts/use-posts';
 import { useFollowCounts, useProfileByHandle } from '@/features/profile/use-profile';
@@ -21,6 +22,7 @@ jest.mock('@/features/posts/use-posts', () => ({
   useToggleBookmark: jest.fn(),
   useToggleFollow: jest.fn(),
   useToggleLike: jest.fn(),
+  useToggleRepost: jest.fn(),
   useUserPosts: jest.fn(),
 }));
 jest.mock('@/features/profile/use-profile', () => ({
@@ -80,6 +82,7 @@ function setup({ profile = bob as typeof bob | null, following = [] as string[] 
   jest.mocked(useFollowingIds).mockReturnValue({ data: following } as never);
   jest.mocked(useToggleFollow).mockReturnValue({ mutate: toggleFollow } as never);
   jest.mocked(useToggleLike).mockReturnValue({ mutate: jest.fn() } as never);
+  jest.mocked(useToggleRepost).mockReturnValue({ mutate: jest.fn(), isError: false } as never);
   jest.mocked(useBookmarkedIds).mockReturnValue({ data: [] } as never);
   jest
     .mocked(useToggleBookmark)
