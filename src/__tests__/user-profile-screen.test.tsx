@@ -39,6 +39,8 @@ const routes = {
   profile: () => null,
   home: () => null,
   'post/[id]': () => null,
+  'user/[handle]/following': () => null,
+  'user/[handle]/followers': () => null,
 };
 
 const bob = { id: BOB, handle: 'bob', displayName: 'Bob', avatarUrl: null, bio: 'ボブです' };
@@ -88,6 +90,17 @@ describe('プロフィール画面', () => {
     expect(screen.getByLabelText('フォロー数')).toHaveTextContent('3 フォロー中');
     expect(screen.getByLabelText('フォロワー数')).toHaveTextContent('5 フォロワー');
     expect(screen.getByText('ボブの投稿')).toBeTruthy();
+  });
+
+  it('フォロー数を押すとフォロー中の一覧、フォロワー数を押すとフォロワーの一覧が出る', async () => {
+    setup();
+    await renderRouter(routes, { initialUrl: '/user/bob' });
+    await fireEvent.press(screen.getByRole('link', { name: 'フォロー数' }));
+    expect(screen).toHavePathname('/user/bob/following');
+
+    await renderRouter(routes, { initialUrl: '/user/bob' });
+    await fireEvent.press(screen.getByRole('link', { name: 'フォロワー数' }));
+    expect(screen).toHavePathname('/user/bob/followers');
   });
 
   it('他人のプロフィールでは、フォローを押すとフォロー操作が呼ばれる', async () => {

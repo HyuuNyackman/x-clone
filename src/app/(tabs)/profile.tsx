@@ -2,8 +2,6 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
-import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { PostCard } from '@/features/posts/post-card';
@@ -15,6 +13,7 @@ import {
   useToggleLike,
   useUserPosts,
 } from '@/features/posts/use-posts';
+import { ProfileHeader } from '@/features/profile/profile-header';
 import { useFollowCounts, useProfile } from '@/features/profile/use-profile';
 
 // 自分のプロフィール。他人のプロフィール (/user/[handle]) と同じ並びで、自分の投稿を新しい順に出す。
@@ -39,31 +38,7 @@ export default function ProfileScreen() {
   const header = (
     <View>
       {me ? (
-        <View className="gap-3 border-b border-border px-4 py-4">
-          <View className="flex-row items-start justify-between gap-3">
-            <Avatar storageKey={me.avatarUrl} name={me.displayName} size={64} />
-            <View className="flex-1">
-              <Text className="text-2xl font-extrabold text-foreground">{me.displayName}</Text>
-              <Text className="text-base text-muted">@{me.handle}</Text>
-            </View>
-            <Button
-              label="プロフィールを編集"
-              variant="outline"
-              onPress={() => router.push('/profile-edit')}
-            />
-          </View>
-          {me.bio ? <Text className="text-base text-foreground">{me.bio}</Text> : null}
-          <View className="flex-row gap-4">
-            <Text accessibilityLabel="フォロー数" className="text-sm text-muted">
-              <Text className="font-bold text-foreground">{counts.data?.following ?? '-'}</Text>{' '}
-              フォロー中
-            </Text>
-            <Text accessibilityLabel="フォロワー数" className="text-sm text-muted">
-              <Text className="font-bold text-foreground">{counts.data?.followers ?? '-'}</Text>{' '}
-              フォロワー
-            </Text>
-          </View>
-        </View>
+        <ProfileHeader profile={me} counts={counts.data} action={{ kind: 'edit' }} />
       ) : profile.isError ? (
         <Text className="px-4 py-3 text-sm text-danger">{profile.error.message}</Text>
       ) : (

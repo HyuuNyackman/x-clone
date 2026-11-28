@@ -2,7 +2,6 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { useAuthStore } from '@/features/auth/auth-store';
@@ -16,6 +15,7 @@ import {
   useToggleLike,
   useUserPosts,
 } from '@/features/posts/use-posts';
+import { ProfileHeader } from '@/features/profile/profile-header';
 import { useFollowCounts, useProfileByHandle } from '@/features/profile/use-profile';
 
 const noop = () => {};
@@ -48,31 +48,15 @@ export default function UserProfileScreen() {
   const header = (
     <View>
       {user ? (
-        <View className="gap-3 border-b border-border px-4 py-4">
-          <View className="flex-row items-start justify-between gap-3">
-            <Avatar storageKey={user.avatarUrl} name={user.displayName} size={64} />
-            <View className="flex-1">
-              <Text className="text-2xl font-extrabold text-foreground">{user.displayName}</Text>
-              <Text className="text-base text-muted">@{user.handle}</Text>
-            </View>
-            <Button
-              label={following ? 'フォロー中' : 'フォロー'}
-              variant={following ? 'outline' : 'primary'}
-              onPress={() => toggleFollow.mutate({ targetId: user.id, follow: !following })}
-            />
-          </View>
-          {user.bio ? <Text className="text-base text-foreground">{user.bio}</Text> : null}
-          <View className="flex-row gap-4">
-            <Text accessibilityLabel="フォロー数" className="text-sm text-muted">
-              <Text className="font-bold text-foreground">{counts.data?.following ?? '-'}</Text>{' '}
-              フォロー中
-            </Text>
-            <Text accessibilityLabel="フォロワー数" className="text-sm text-muted">
-              <Text className="font-bold text-foreground">{counts.data?.followers ?? '-'}</Text>{' '}
-              フォロワー
-            </Text>
-          </View>
-        </View>
+        <ProfileHeader
+          profile={user}
+          counts={counts.data}
+          action={{
+            kind: 'follow',
+            following,
+            onToggle: (follow) => toggleFollow.mutate({ targetId: user.id, follow }),
+          }}
+        />
       ) : null}
       {profile.isError ? (
         <Text className="px-4 py-3 text-sm text-danger">{profile.error.message}</Text>
