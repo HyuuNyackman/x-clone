@@ -81,12 +81,16 @@ test('タイムラインは、スクロールで続きを読み込み、重複�
 
   await page.reload();
   // 新しい順。最初のページ (20 件) の先頭が見える。
-  await expect(page.getByText(`${tag}-044`)).toBeVisible();
+  const newest = page.getByText(`${tag}-044`);
+  await expect(newest).toBeVisible();
 
   // 末尾までスクロールして、最後 (最古) の投稿まで届くのを待つ。
+  // 横幅の広い画面では一覧が中央の列にあるので、固定の座標ではなく一覧の中 (先頭の投稿の中央) でホイールを回す。
+  const box = await newest.boundingBox();
+  if (!box) throw new Error('先頭の投稿の位置が取れない');
   const oldest = page.getByText(`${tag}-000`);
   await expect(async () => {
-    await page.mouse.move(200, 400);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(0, 4000);
     await expect(oldest).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 30_000 });
