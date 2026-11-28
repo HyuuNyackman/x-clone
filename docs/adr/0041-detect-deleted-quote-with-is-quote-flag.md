@@ -1,8 +1,8 @@
 # ADR-0041: 元が消えた引用は、作成時に立てる posts.is_quote で見分ける
 
-**Date**: 2026-11-28
-**Status**: proposed
-**Deciders**: HyuuNyackman (承認待ち)、設計担当のエージェント
+**Date**: 2026-11-29
+**Status**: accepted
+**Deciders**: HyuuNyackman (承認)、設計担当のエージェント (提案)
 
 ## Context
 

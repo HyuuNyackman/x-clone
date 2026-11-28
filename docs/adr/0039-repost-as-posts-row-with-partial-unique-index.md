@@ -1,8 +1,8 @@
 # ADR-0039: リポストは posts の行のまま持ち、部分一意インデックスで二重リポストを防ぐ
 
-**Date**: 2026-11-28
-**Status**: proposed
-**Deciders**: HyuuNyackman (承認待ち)、設計担当のエージェント
+**Date**: 2026-11-29
+**Status**: accepted
+**Deciders**: HyuuNyackman (承認)、設計担当のエージェント (提案)
 
 ## Context
 

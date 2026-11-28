@@ -1,7 +1,7 @@
 # 設計メモ: リポストと引用 (XCL-144)
 
-- 状態: 提案 (人の確認待ち)
-- 後の Issue: XCL-147 (リポスト・タイムライン)、XCL-148 (引用)
+- 状態: 承認済み (2026-11-29)。9 章の論点も推奨のとおりに決定
+- 後の Issue: XCL-175 (リポストの DB) → XCL-176 (RPC をエントリの形に。アプリの型とカーソルも) → XCL-177 (引用の DB)。画面は XCL-147 (リポスト) と XCL-148 (引用)
 - 関係する ADR: [ADR-0039](../adr/0039-repost-as-posts-row-with-partial-unique-index.md)、[ADR-0040](../adr/0040-timeline-rpc-returns-entries-with-repost-header.md)、[ADR-0041](../adr/0041-detect-deleted-quote-with-is-quote-flag.md)
 
 ## 1. 目的と前提
@@ -17,11 +17,11 @@
 - 同じ人が同じ投稿を何度でもリポストできる (一意の制約がない)。
 - リポスト行・引用・リプライの参照先がリポスト行でもよい (止める仕組みがない)。
 - `posts` の select は `authenticated` なら全行が見える。ブロック・ミュート・非公開アカウントはない。
-- 画面の確認や削除の確認に `Alert` は使っていない。Web (react-native-web) では `Alert.alert` が動かないので、メニューは自前で作る。
+- 削除などの確認は `src/lib/confirm.ts` (XCL-156) で、ネイティブは `Alert.alert`、Web は `window.confirm` の 2 択。リポストのメニューは 3 択 (リポスト・引用・キャンセル) で `window.confirm` では出せないので、自前で作る。
 
 ## 2. 決めたこと (要約)
 
-| 論点                       | 推奨                                                                                                                | 詳細     |
+| 論点                       | 決定                                                                                                                | 詳細     |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------- |
 | 二重リポストの防止         | `posts` の行のまま、`(author_id, repost_of) where repost_of is not null` の部分一意インデックス                     | ADR-0039 |
 | リポストの取り消し         | 自分のリポスト行を `delete`。既存の `posts_delete_own` の RLS で足りる                                              | ADR-0039 |
@@ -94,21 +94,21 @@
 
 ## 4. データモデル
 
-migration はまだ書かない。ここでは、XCL-147・XCL-148 で書く migration の中身を決める。
+migration はまだ書かない。ここでは、XCL-175・XCL-176・XCL-177 で書く migration の中身を決める。
 
 ### 4.1 `posts` の変更
 
 | 変更                                                                                                    | 目的                                                             | Issue   |
 | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------- |
-| `create unique index posts_repost_once_idx on posts (author_id, repost_of) where repost_of is not null` | 二重リポストの防止。`reposted_by_me` の `exists` にも使う        | XCL-147 |
-| `create index posts_repost_of_idx on posts (repost_of) where repost_of is not null`                     | 元の投稿の削除時の連鎖削除と、プロフィール以外からの逆引き       | XCL-147 |
-| `alter table posts add column repost_count integer not null default 0` と `check (repost_count >= 0)`   | リポスト数                                                       | XCL-147 |
-| `posts_insert_own` に `repost_count = 0` を足す                                                         | 作成時にカウンタを偽らせない (like_count と同じ)                 | XCL-147 |
-| insert 前のトリガー `validate_post_reference`                                                           | `reply_to`・`quote_of`・`repost_of` の参照先がリポスト行なら拒否 | XCL-147 |
-| `alter table posts add column is_quote boolean not null default false`                                  | 元が消えた引用を見分ける (ADR-0041)                              | XCL-148 |
-| insert 前のトリガーで `new.is_quote := new.quote_of is not null`                                        | クライアントの値を使わない                                       | XCL-148 |
-| `check (quote_of is null or is_quote)`                                                                  | 引用なのに `is_quote = false` の行を作らせない                   | XCL-148 |
-| `create index posts_quote_of_idx on posts (quote_of) where quote_of is not null`                        | 元の投稿の削除時の `set null` を速くする                         | XCL-148 |
+| `create unique index posts_repost_once_idx on posts (author_id, repost_of) where repost_of is not null` | 二重リポストの防止。`reposted_by_me` の `exists` にも使う        | XCL-175 |
+| `create index posts_repost_of_idx on posts (repost_of) where repost_of is not null`                     | 元の投稿の削除時の連鎖削除と、プロフィール以外からの逆引き       | XCL-175 |
+| `alter table posts add column repost_count integer not null default 0` と `check (repost_count >= 0)`   | リポスト数                                                       | XCL-175 |
+| `posts_insert_own` に `repost_count = 0` を足す                                                         | 作成時にカウンタを偽らせない (like_count と同じ)                 | XCL-175 |
+| insert 前のトリガー `validate_post_reference`                                                           | `reply_to`・`quote_of`・`repost_of` の参照先がリポスト行なら拒否 | XCL-175 |
+| `alter table posts add column is_quote boolean not null default false`                                  | 元が消えた引用を見分ける (ADR-0041)                              | XCL-177 |
+| insert 前のトリガーで `new.is_quote := new.quote_of is not null`                                        | クライアントの値を使わない                                       | XCL-177 |
+| `check (quote_of is null or is_quote)`                                                                  | 引用なのに `is_quote = false` の行を作らせない                   | XCL-177 |
+| `create index posts_quote_of_idx on posts (quote_of) where quote_of is not null`                        | 元の投稿の削除時の `set null` を速くする                         | XCL-177 |
 
 - 既存の行への影響: 今リポスト・引用を作る画面はないので、既存の行はないはず。migration では、重複するリポストがあれば古い方を残して消してから一意インデックスを作る。既存の引用 (`quote_of is not null`) は `is_quote = true` に埋める。
 - `is_quote` のトリガーと `validate_post_reference` は 1 つの関数にまとめてよい (`before insert`)。RLS の `with check` は before トリガーの後の値で判定されるので、`is_quote` はクライアントが送っても上書きされる。
@@ -178,13 +178,13 @@ migration はまだ書かない。ここでは、XCL-147・XCL-148 で書く mig
 
 | RPC              | 変更     | 引数                                                                           | リポスト                                                                       | Issue   |
 | ---------------- | -------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ------- |
-| `get_timeline`   | 作り直し | 今と同じ (`p_before_created_at`, `p_before_id`, `p_limit`, `p_following_only`) | `p_following_only = true` のときだけ含める。フォロー中の人の「投稿とリポスト」 | XCL-147 |
-| `get_user_posts` | 新規     | `p_author_id uuid`, `p_before_created_at`, `p_before_id`, `p_limit`            | その人のリポストを含める (リプライは除く)                                      | XCL-147 |
-| `search_posts`   | 作り直し | 今と同じ                                                                       | 含めない (`e.repost_of is null`)                                               | XCL-147 |
+| `get_timeline`   | 作り直し | 今と同じ (`p_before_created_at`, `p_before_id`, `p_limit`, `p_following_only`) | `p_following_only = true` のときだけ含める。フォロー中の人の「投稿とリポスト」 | XCL-176 |
+| `get_user_posts` | 新規     | `p_author_id uuid`, `p_before_created_at`, `p_before_id`, `p_limit`            | その人のリポストを含める (リプライは除く)                                      | XCL-176 |
+| `search_posts`   | 作り直し | 今と同じ                                                                       | 含めない (`e.repost_of is null`)                                               | XCL-176 |
 | `search_users`   | 変えない | —                                                                              | —                                                                              | —       |
 
 - 「フォロー中」の条件: エントリの作者 (`e.author_id`) を自分がフォローしている。自分のリポスト・投稿は今と同じ扱い (今のフォロー中は自分の投稿を含まない。変えない)。
-- XCL-148 で `is_quote` と `quoted_*` を足すときも、3 つをもう一度作り直す。XCL-147 の時点で `quoted_*` を先に入れておくと、作り直しが 1 回で済む (推奨。`is_quote` の列だけ XCL-148)。順番は Issue の候補 (10 章) を参照。
+- XCL-177 で `is_quote` を足すときも、3 つをもう一度作り直す。`quoted_*` は XCL-176 で先に入れ、作り直しを 1 回で済ませる (`is_quote` の列だけ XCL-177)。順番は 11 章を参照。
 
 ### 5.3 テーブルを直接読む経路
 
@@ -232,28 +232,28 @@ type Post = {
 
 ## 9. リスク・未決事項・選択肢
 
-### 9.1 「おすすめ」タブにリポストを出すか (要判断)
+### 9.1 「おすすめ」タブにリポストを出すか (決定)
 
-- A (推奨): 出さない。「おすすめ」は全員の投稿を新しい順に出しているので、リポストは同じ内容の繰り返しになる。
+- A (決定): 出さない。「おすすめ」は全員の投稿を新しい順に出しているので、リポストは同じ内容の繰り返しになる。
 - B: 出す。X に近いが、人気の投稿がリポストの数だけ並ぶ。
 - 「おすすめ」がランキングになったら、もう一度決める。
 
 ### 9.2 プロフィールに自分以外の人のリポストをどう出すか
 
-推奨: X と同じく、投稿タブにその人の投稿とリポストを新しい順に混ぜる。タブを分ける案 (投稿 / リポスト) もあるが、画面とクエリが増える。
+決定: X と同じく、投稿タブにその人の投稿とリポストを新しい順に混ぜる。タブを分ける案 (投稿 / リポスト) もあるが、画面とクエリが増える。
 
 ### 9.3 同じ投稿の重複
 
-フォロー中のタイムラインで、元の投稿と、複数の人のリポストが別々に並ぶ。推奨: 今は重複を消さない (ページをまたいだ重複の除去は、カーソルとの整合が難しい)。気になれば、後で「同じ投稿の 2 件目以降を隠す」をクライアントで行う。
+フォロー中のタイムラインで、元の投稿と、複数の人のリポストが別々に並ぶ。決定: 今は重複を消さない (ページをまたいだ重複の除去は、カーソルとの整合が難しい)。気になれば、後で「同じ投稿の 2 件目以降を隠す」をクライアントで行う。
 
 ### 9.4 引用の数を出すか
 
-推奨: 今は出さない (`repost_count` に含めない)。X のように「引用」の一覧と数を出すなら、`quote_count` のカウンタと、詳細の「引用」の一覧を別の Issue にする。
+決定: 今は出さない (`repost_count` に含めない)。X のように「引用」の一覧と数を出すなら、`quote_count` のカウンタと、詳細の「引用」の一覧を別の Issue にする。
 
 ### 9.5 古いクライアントとの互換
 
 - RPC の戻り値は列を足すだけで、既存の列名と意味は残す。ただし「フォロー中」にリポストが入ると、古いクライアントは表示する投稿の `created_at` をカーソルに使うので、ページの境目で重複・欠落が出る。
-- Web は `main` のデプロイで RPC とクライアントがほぼ同時に変わる。ネイティブのバイナリが古いまま残るときは、`get_timeline` に `p_include_reposts boolean default false` を足し、新しいクライアントだけが true を渡す案がある。推奨: ネイティブはまだ配布していないので、引数は足さない (配布していたら足す)。
+- Web は `main` のデプロイで RPC とクライアントがほぼ同時に変わる。ネイティブのバイナリが古いまま残るときは、`get_timeline` に `p_include_reposts boolean default false` を足し、新しいクライアントだけが true を渡す案がある。決定: ネイティブはまだ配布していないので、引数は足さない (配布していたら足す)。
 
 ### 9.6 元の投稿の削除で起きること
 
@@ -262,7 +262,7 @@ type Post = {
 
 ### 9.7 リプライの参照先がリポスト行になる穴 (既存)
 
-今も、API から直接 `reply_to` にリポスト行の id を入れられる。XCL-147 の `validate_post_reference` で一緒に塞ぐ。既存の行は確かめてから入れる (ないはず)。
+今も、API から直接 `reply_to` にリポスト行の id を入れられる。XCL-175 の `validate_post_reference` で一緒に塞ぐ。既存の行は確かめてから入れる (ないはず)。
 
 ### 9.8 リプライの元が消えたとき
 
@@ -272,9 +272,9 @@ type Post = {
 
 ### 10.1 DB (pgTAP、`supabase/tests/database/`)
 
-新しいファイル `reposts.test.sql` (XCL-147)、`quotes.test.sql` (XCL-148)。既存の `get_timeline.test.sql`・`search.test.sql`・`notifications.test.sql`・`posts.test.sql` も直す。
+新しいファイル `reposts.test.sql` (XCL-175・XCL-176)、`quotes.test.sql` (XCL-177)。既存の `get_timeline.test.sql`・`search.test.sql`・`notifications.test.sql`・`posts.test.sql` も直す。
 
-リポスト (XCL-147):
+リポスト (1〜10 は XCL-175、11〜16 は XCL-176):
 
 1. 構造: `repost_count` の列・既定値 0・`check`。`posts_repost_once_idx` が一意の部分インデックスである。
 2. GRANT: `authenticated` に `posts` の update がない (カウンタを直接変えられない)。`update_post_repost_count` を `authenticated` が実行できない。
@@ -287,13 +287,13 @@ type Post = {
 9. 自分の投稿のリポストはできる。通知は作られない。
 10. 通知: 他人のリポストで `repost` の通知ができる。取り消すと消える。元を消すと消える。
 11. `get_timeline` (フォロー中): フォローしている人のリポストが、リポストした時刻で並ぶ。見出しの列が埋まる。`id` は元の投稿。フォローしていない人のリポストは出ない。
-12. `get_timeline` (おすすめ): リポストは出ない (推奨 A のとき)。
+12. `get_timeline` (おすすめ): リポストは出ない。
 13. カーソル: 同じ `entry_created_at` のエントリが `entry_id` で順に並び、ページをまたいで重複・欠落がない。リポストと元の投稿が混ざっていても同じ。
 14. `reposted_by_me`・`repost_count`・`liked_by_me` が、リポストのエントリでも元の投稿の値になる。
 15. `get_user_posts`: その人の投稿とリポストが新しい順。リプライは出ない。`anon` は実行できない。
 16. `search_posts`: リポストは出ない。
 
-引用 (XCL-148):
+引用 (XCL-177):
 
 1. 構造: `is_quote` の列・既定値 false・`check (quote_of is null or is_quote)`。
 2. 引用を作ると `is_quote = true` (クライアントが false を送っても)。普通の投稿で true を送っても false になる。
@@ -303,6 +303,8 @@ type Post = {
 6. RPC: `quoted_*` が埋まる。元が消えた引用は `quoted_*` が null で `is_quote = true`。3 つの RPC で同じ。
 
 ### 10.2 単体 (jest-expo + React Native Testing Library)
+
+`posts-api.test.ts` の変換とカーソルは XCL-176、それ以外はリポストが XCL-147、引用が XCL-148。
 
 - `posts-api.test.ts`: RPC の行から `Post` への変換 (リポストのエントリ・引用・元が消えた引用)。`toPage` のカーソルが `entryCreatedAt`/`entryId` になる。`repostPost` が 23505 を成功扱いにする。`createPost` が `quote_of` を送る。
 - `post-card.test.tsx`: 見出し「○○ さんがリポスト」「あなたがリポスト」。リポストのボタンのラベルと状態。メニューの項目 (未リポスト・リポスト済み)。引用の埋め込みと「元の投稿は削除されました」。削除ボタンが元の投稿の作者のときだけ出る。
@@ -325,11 +327,13 @@ type Post = {
 
 | #   | migration (仮の名前)            | 中身                                                                                                                                                                                                      | Issue   |
 | --- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| 1   | `add_reposts.sql`               | 重複リポストの掃除、`posts_repost_once_idx`、`posts_repost_of_idx`、`repost_count` と `check`、`posts_insert_own` の作り直し、`validate_post_reference` のトリガー、`update_post_repost_count` のトリガー | XCL-147 |
-| 2   | `add_repost_notifications.sql`  | `notifications_type_check` に `repost`、`notify_on_repost` のトリガー (insert / delete)                                                                                                                   | XCL-147 |
-| 3   | `add_reposts_to_post_rpcs.sql`  | `get_timeline`・`search_posts` の作り直し (5.1 の形)、`get_user_posts` の新規、権限                                                                                                                       | XCL-147 |
-| 4   | `add_quotes.sql`                | `is_quote` と `check`、既存の引用の埋め戻し、`validate_post_reference` で `is_quote` を立てる、`posts_quote_of_idx`                                                                                       | XCL-148 |
-| 5   | `add_quote_notifications.sql`   | `notifications_type_check` に `quote`、`notify_on_quote` のトリガー                                                                                                                                       | XCL-148 |
-| 6   | `add_is_quote_to_post_rpcs.sql` | 3 つの RPC に `is_quote` (と、#3 で入れていなければ `quoted_*`) を足して作り直す                                                                                                                          | XCL-148 |
+| 1   | `add_reposts.sql`               | 重複リポストの掃除、`posts_repost_once_idx`、`posts_repost_of_idx`、`repost_count` と `check`、`posts_insert_own` の作り直し、`validate_post_reference` のトリガー、`update_post_repost_count` のトリガー | XCL-175 |
+| 2   | `add_repost_notifications.sql`  | `notifications_type_check` に `repost`、`notify_on_repost` のトリガー (insert / delete)                                                                                                                   | XCL-175 |
+| 3   | `add_reposts_to_post_rpcs.sql`  | `get_timeline`・`search_posts` の作り直し (5.1 の形)、`get_user_posts` の新規、権限                                                                                                                       | XCL-176 |
+| 4   | `add_quotes.sql`                | `is_quote` と `check`、既存の引用の埋め戻し、`validate_post_reference` で `is_quote` を立てる、`posts_quote_of_idx`                                                                                       | XCL-177 |
+| 5   | `add_quote_notifications.sql`   | `notifications_type_check` に `quote`、`notify_on_quote` のトリガー                                                                                                                                       | XCL-177 |
+| 6   | `add_is_quote_to_post_rpcs.sql` | 3 つの RPC に `is_quote` を足して作り直す                                                                                                                                                                 | XCL-177 |
 
-#1〜#3、#4〜#6 は、それぞれ 1 つの migration にまとめてもよい (Issue の PR ごとに 1 つ)。
+#1・#2 (XCL-175) と #4〜#6 (XCL-177) は、それぞれ 1 つの migration にまとめてもよい (Issue の PR ごとに 1 つ)。
+
+Issue の順番: XCL-175 → XCL-176 → XCL-177。XCL-176 は 5.4 のアプリの型 (`entryId`・`entryCreatedAt`・`repostedBy`・`quote`) とカーソル (`toPage`) の変更も含む。画面は XCL-147 (リポストのボタン・メニュー・見出し、`useToggleRepost`、3.1・3.2) が XCL-175・XCL-176 の後、XCL-148 (引用の投稿画面と埋め込み、3.3・3.4) が XCL-177 の後。
