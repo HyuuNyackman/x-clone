@@ -103,12 +103,16 @@ test('投稿詳細からリプライすると、一覧とカウンタに反映�
   await page.getByRole('button', { name: '返信する' }).click();
   // 下のホーム画面 (タイムライン) にも同じ投稿が出るので、先頭の 1 件で確かめる。
   await expect(page.getByText(replyText).first()).toBeVisible();
-  await expect(page.getByText('返信 1', { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByText('返信 1', { exact: true }).and(page.locator('div:visible')).first(),
+  ).toBeVisible();
 
   // 再読み込みしても残っている (DB に保存され、カウンタも更新されている)
   await page.reload();
   await expect(page.getByText(replyText).first()).toBeVisible();
-  await expect(page.getByText('返信 1', { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByText('返信 1', { exact: true }).and(page.locator('div:visible')).first(),
+  ).toBeVisible();
 
   // タイムラインのカウンタにも反映される
   await page.getByRole('button', { name: '戻る' }).click();
