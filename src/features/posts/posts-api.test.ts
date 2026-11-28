@@ -83,6 +83,7 @@ const rpcRow = (n: number) => ({
   body: `body ${n}`,
   reply_to: null,
   quote_of: null,
+  is_quote: false,
   created_at: `2026-11-24T00:00:0${n}Z`,
   handle: 'alice',
   display_name: 'Alice',
@@ -98,6 +99,7 @@ const rpcRow = (n: number) => ({
   quoted_avatar_url: null,
   quoted_body: null,
   quoted_created_at: null,
+  quoted_is_quote: null,
 });
 
 // bob (u2) が p1 を、元の投稿より後の時刻にリポストしたエントリ。p1 は q1 を引用している。
@@ -111,12 +113,14 @@ const repostRow = {
   repost_count: 2,
   reposted_by_me: true,
   quote_of: 'q1',
+  is_quote: true,
   quoted_author_id: 'u3',
   quoted_handle: 'carol',
   quoted_display_name: 'Carol',
   quoted_avatar_url: 'u3/a.jpg',
   quoted_body: '引用先',
   quoted_created_at: '2026-11-23T00:00:00Z',
+  quoted_is_quote: false,
 };
 
 describe('fetchTimelinePage', () => {
@@ -152,6 +156,7 @@ describe('fetchTimelinePage', () => {
         { storageKey: 'u1/a.jpg', width: 30, height: 40 },
         { storageKey: 'u1/b.jpg', width: 10, height: 20 },
       ],
+      isQuote: false,
       quote: null,
     });
     // 件数が limit に満たないので、続きはない
@@ -181,6 +186,7 @@ describe('fetchTimelinePage', () => {
       repostedByMe: true,
       author: { handle: 'alice', displayName: 'Alice', avatarUrl: null },
       media: [],
+      isQuote: true,
       quote: {
         id: 'q1',
         authorId: 'u3',
@@ -188,8 +194,23 @@ describe('fetchTimelinePage', () => {
         createdAt: '2026-11-23T00:00:00Z',
         author: { handle: 'carol', displayName: 'Carol', avatarUrl: 'u3/a.jpg' },
         media: [{ storageKey: 'u3/q.jpg', width: 1, height: 2 }],
+        isQuote: false,
       },
     });
+  });
+
+  it('引用の行は、引用でない: null / 元が消えた: { deleted: true } / ある: 中身 に変換する', async () => {
+    const deleted = { ...rpcRow(3), is_quote: true };
+    const nested = { ...repostRow, entry_id: 'p4', reposted_by_id: null, quoted_is_quote: true };
+    rpc.mockResolvedValue({ data: [rpcRow(2), deleted, nested], error: null } as never);
+    const media = mediaRows([]);
+    const page = await fetchTimelinePage(null);
+    expect(page.posts[0]).toMatchObject({ isQuote: false, quote: null });
+    expect(page.posts[1]).toMatchObject({ isQuote: true, quote: { deleted: true } });
+    // 引用先もまた引用なら、埋め込みの isQuote が立つ (「引用を含む投稿」と出す)。
+    expect(page.posts[2].quote).toMatchObject({ id: 'q1', isQuote: true });
+    // 消えた引用先の画像は読まない。
+    expect(media.in).toHaveBeenCalledWith('post_id', ['p2', 'p3', 'p1', 'q1']);
   });
 
   it('limit 件そろったら、最後のエントリの (entry_created_at, entry_id) を次のカーソルにする', async () => {
@@ -288,8 +309,31 @@ describe('createPost (画像付き)', () => {
 describe('createPost (リプライ)', () => {
   it('replyTo があれば reply_to を付けて insert する', async () => {
     const node = chain({ data: row, error: null });
-    await createPost('u1', 'hi', 'p0');
+    await createPost('u1', 'hi', { replyTo: 'p0' });
     expect(node.insert).toHaveBeenCalledWith({ author_id: 'u1', body: 'hi', reply_to: 'p0' });
+  });
+});
+
+describe('createPost (引用)', () => {
+  it('quoteOf があれば quote_of を付けて insert する (reply_to は送らない)', async () => {
+    const node = chain({ data: { ...row, is_quote: true }, error: null });
+    await createPost('u1', 'hi', { quoteOf: 'q1' });
+    expect(node.insert).toHaveBeenCalledWith({ author_id: 'u1', body: 'hi', quote_of: 'q1' });
+  });
+
+  it('replyTo と quoteOf を同時に渡すと、送らずに Error になる', async () => {
+    const node = chain({ data: row, error: null });
+    await expect(createPost('u1', 'hi', { replyTo: 'p0', quoteOf: 'q1' })).rejects.toThrow(
+      'リプライと引用は同時にできません',
+    );
+    expect(node.insert).not.toHaveBeenCalled();
+  });
+
+  it('送信の時点で元の投稿が消えていたら (23503)、「元の投稿は削除されました」にする', async () => {
+    chain({ data: null, error: { code: '23503', message: 'fk' } });
+    await expect(createPost('u1', 'hi', { quoteOf: 'q1' })).rejects.toThrow(
+      '元の投稿は削除されました',
+    );
   });
 });
 
@@ -355,6 +399,34 @@ describe('fetchPost', () => {
         media: [{ storageKey: 'u3/q.jpg', width: 1, height: 2 }],
       },
     });
+  });
+
+  it('引用先が消えた引用 (is_quote で quoted が null) は { deleted: true }、引用でなければ null', async () => {
+    for (const [data, expected] of [
+      [
+        { ...row, is_quote: true, quoted: null },
+        { isQuote: true, quote: { deleted: true } },
+      ],
+      [
+        { ...row, is_quote: false, quoted: null },
+        { isQuote: false, quote: null },
+      ],
+    ] as const) {
+      const node = chain({ data, error: null });
+      node.maybeSingle = jest.fn().mockResolvedValue({ data, error: null });
+      node.eq = jest.fn(() => node);
+      expect(await fetchPost('p1', 'me')).toMatchObject(expected);
+    }
+  });
+
+  it('引用先は列名 (quote_of) で埋め込む (posts の自己参照の FK が 3 本あり、FK 名だと曖昧になる)', async () => {
+    const node = chain({ data: row, error: null });
+    node.maybeSingle = jest.fn().mockResolvedValue({ data: row, error: null });
+    node.eq = jest.fn(() => node);
+    await fetchPost('p1', 'me');
+    const columns = node.select.mock.calls[0][0] as string;
+    expect(columns).toContain('quoted:quote_of(');
+    expect(columns).not.toContain('posts_quote_of_fkey');
   });
 
   it('無ければ null', async () => {
@@ -453,6 +525,7 @@ describe('toPage', () => {
     repostedByMe: false,
     author: { handle: '', displayName: '', avatarUrl: null },
     media: [],
+    isQuote: false,
     quote: null,
   });
 

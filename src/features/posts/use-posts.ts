@@ -29,6 +29,7 @@ import {
   unlikePost,
   type BookmarkCursor,
   type Post,
+  type QuotedPost,
   type TimelineCursor,
   type TimelinePage,
 } from '@/features/posts/posts-api';
@@ -74,6 +75,7 @@ function optimisticPost(
   userId: string,
   body: string,
   profile: { handle: string; displayName: string; avatarUrl: string | null } | null | undefined,
+  quote: QuotedPost | null = null,
 ): Post {
   const id = `optimistic-${Date.now()}`;
   const now = new Date().toISOString();
@@ -96,7 +98,21 @@ function optimisticPost(
       avatarUrl: profile?.avatarUrl ?? null,
     },
     media: [],
-    quote: null,
+    isQuote: quote !== null,
+    quote,
+  };
+}
+
+// 引用先の投稿を、埋め込みの形にする。
+export function toQuotedPost(post: Post): QuotedPost {
+  return {
+    id: post.id,
+    authorId: post.authorId,
+    body: post.body,
+    createdAt: post.createdAt,
+    author: post.author,
+    media: post.media,
+    isQuote: post.isQuote,
   };
 }
 
@@ -106,24 +122,32 @@ function mapFirstPage(data: TimelineData | undefined, fn: (posts: Post[]) => Pos
   return { ...data, pages: [{ ...first, posts: fn(first.posts) }, ...rest] };
 }
 
-export type CreatePostVariables = { body: string; images?: ProcessedImage[] };
+// quoteOf を渡すと引用の投稿になる (設計メモ 3.3)。
+export type CreatePostVariables = { body: string; images?: ProcessedImage[]; quoteOf?: string };
 
 // 投稿する。送信中から、仮の投稿を先頭に出す (楽観的更新)。失敗したら元に戻す。
+// 引用なら、仮の投稿にも読み込み済みの引用先を埋め込む。
 export function useCreatePost() {
   const userId = useAuthStore((state) => state.session?.user.id);
   const profile = useProfile().data;
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ body, images }: CreatePostVariables) => {
+    mutationFn: ({ body, images, quoteOf }: CreatePostVariables) => {
       if (!userId) throw new Error('ログインしていません');
-      return createPost(userId, body, undefined, images);
+      return createPost(userId, body, { quoteOf }, images);
     },
-    onMutate: async ({ body }) => {
+    onMutate: async ({ body, quoteOf }) => {
       await queryClient.cancelQueries({ queryKey: timelineKey });
       const previous = queryClient.getQueryData<TimelineData>(timelineKey);
       if (userId) {
-        const optimistic = optimisticPost(userId, body, profile);
+        const quoted = quoteOf ? queryClient.getQueryData<Post | null>(postKey(quoteOf)) : null;
+        const optimistic = optimisticPost(
+          userId,
+          body,
+          profile,
+          quoted ? toQuotedPost(quoted) : null,
+        );
         queryClient.setQueryData<TimelineData>(timelineKey, (old) =>
           mapFirstPage(old, (posts) => [optimistic, ...posts]),
         );
@@ -133,7 +157,12 @@ export function useCreatePost() {
     onError: (_error, _body, context) => {
       queryClient.setQueryData(timelineKey, context?.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: timelineKey }),
+    onSettled: (_data, _error, { quoteOf }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: timelineKey }),
+        // 引用先の詳細も取り直す (設計メモ 3.3)。
+        ...(quoteOf ? [queryClient.invalidateQueries({ queryKey: postKey(quoteOf) })] : []),
+      ]),
   });
 }
 
@@ -147,9 +176,19 @@ export function removePost<T extends { pages: TimelinePage[] }>(
     ...data,
     pages: data.pages.map((page) => ({
       ...page,
-      posts: page.posts.filter((post) => post.id !== postId),
+      posts: page.posts
+        .filter((post) => post.id !== postId)
+        .map((post) => markQuoteDeleted(post, postId)),
     })),
   };
+}
+
+// 消した投稿を引用している投稿は、引用を残して「元の投稿は削除されました」にする (設計メモ 9.6)。
+export function markQuoteDeleted(post: Post, deletedId: string): Post {
+  if (post.quote && 'id' in post.quote && post.quote.id === deletedId) {
+    return { ...post, quote: { deleted: true } };
+  }
+  return post;
 }
 
 // 自分の投稿を消す。押した瞬間にタイムラインとプロフィールの投稿一覧から外し、失敗したら戻す。
@@ -204,9 +243,14 @@ export const postKey = (postId: string) => ['posts', 'detail', postId] as const;
 export const repliesKey = (postId: string) => ['posts', 'replies', postId] as const;
 
 // 投稿詳細の元投稿。
-export function usePost(postId: string) {
+// postId が無ければ読まない (投稿画面で、引用でないとき)。
+export function usePost(postId: string | undefined) {
   const userId = useAuthStore((state) => state.session?.user.id);
-  return useQuery({ queryKey: postKey(postId), queryFn: () => fetchPost(postId, userId) });
+  return useQuery({
+    queryKey: postKey(postId ?? ''),
+    queryFn: () => fetchPost(postId ?? '', userId),
+    enabled: Boolean(postId),
+  });
 }
 
 // 投稿詳細のリプライ一覧 (古い順)。
@@ -229,7 +273,7 @@ export function useReplyToPost(postId: string) {
   return useMutation({
     mutationFn: (body: string) => {
       if (!userId) throw new Error('ログインしていません');
-      return createPost(userId, body, postId);
+      return createPost(userId, body, { replyTo: postId });
     },
     onMutate: async (body) => {
       await queryClient.cancelQueries({ queryKey: repliesKey(postId) });

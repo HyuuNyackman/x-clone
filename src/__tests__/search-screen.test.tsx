@@ -51,6 +51,7 @@ const post = (id: string, body: string): Post => ({
   repostedByMe: false,
   author: { handle: 'alice', displayName: 'Alice', avatarUrl: null },
   media: [],
+  isQuote: false,
   quote: null,
 });
 

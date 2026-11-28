@@ -10,6 +10,8 @@ export function notificationMessage(n: Pick<AppNotification, 'type' | 'actor'>):
       return `${name} さんがあなたの投稿にリプライしました`;
     case 'repost':
       return `${name} さんがあなたの投稿をリポストしました`;
+    case 'quote':
+      return `${name} さんがあなたの投稿を引用しました`;
     case 'follow':
       return `${name} さんがあなたをフォローしました`;
   }
