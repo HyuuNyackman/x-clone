@@ -1,10 +1,10 @@
 -- search_posts / search_users の構造・権限・検索結果を確かめる (XCL-67)。
--- 対象のマイグレーション: 20261125140000_create_search_functions.sql
+-- 対象のマイグレーション: 20261125140000_create_search_functions.sql, 20261129120000_add_reposts_to_post_rpcs.sql
 -- 実行: supabase test db (トランザクションの中で動き、最後に rollback する)
 
 begin;
 
-select plan(19);
+select plan(20);
 
 -- ===== 構造・権限 =====
 
@@ -83,6 +83,11 @@ select is(
   (select array_agg(id order by created_at desc) from public.search_posts('hello')),
   array['e0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001']::uuid[],
   '投稿は新しい順に返る'
+);
+select is(
+  (select count(*)::int from public.search_posts('hello') where entry_id <> id or reposted_by_id is not null),
+  0,
+  'リポスト (p1 の) のエントリは出ず、entry は投稿そのもの'
 );
 select is(
   (select pg_typeof(avatar_url)::text from public.search_posts('hello') limit 1),

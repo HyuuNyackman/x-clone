@@ -13,14 +13,20 @@ jest.mock('@/features/posts/posts-api', () => ({
 
 const post = (id: string): Post => ({
   id,
+  entryId: id,
+  entryCreatedAt: '2026-11-24T00:00:00Z',
+  repostedBy: null,
   authorId: 'u1',
   body: id,
   createdAt: '2026-11-24T00:00:00Z',
   replyCount: 0,
   likeCount: 0,
   likedByMe: false,
+  repostCount: 0,
+  repostedByMe: false,
   author: { handle: 'a', displayName: 'A', avatarUrl: null },
   media: [],
+  quote: null,
 });
 const data = (...ids: string[]) => ({
   pages: [{ posts: ids.map(post), nextCursor: null } as TimelinePage],

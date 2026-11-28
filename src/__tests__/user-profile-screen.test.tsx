@@ -49,14 +49,20 @@ const routes = {
 const bob = { id: BOB, handle: 'bob', displayName: 'Bob', avatarUrl: null, bio: 'ボブです' };
 const post: Post = {
   id: 'p1',
+  entryId: 'p1',
+  entryCreatedAt: '2026-11-25T00:00:00Z',
+  repostedBy: null,
   authorId: BOB,
   body: 'ボブの投稿',
   createdAt: '2026-11-25T00:00:00Z',
   replyCount: 0,
   likeCount: 0,
   likedByMe: false,
+  repostCount: 0,
+  repostedByMe: false,
   author: { handle: 'bob', displayName: 'Bob', avatarUrl: null },
   media: [],
+  quote: null,
 };
 
 function setup({ profile = bob as typeof bob | null, following = [] as string[] } = {}) {

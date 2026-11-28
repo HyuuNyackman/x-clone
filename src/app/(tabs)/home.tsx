@@ -73,7 +73,7 @@ export default function HomeScreen() {
       <FlashList
         testID="timeline-list"
         data={posts}
-        keyExtractor={(post) => post.id}
+        keyExtractor={(post) => post.entryId}
         renderItem={({ item }) => (
           <PostCard
             post={item}

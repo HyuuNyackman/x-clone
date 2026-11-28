@@ -103,7 +103,7 @@ export default function PostDetailScreen() {
       </View>
       <FlatList
         data={flattenTimeline(replies.data)}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => item.entryId}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={header}
         onEndReached={() => {

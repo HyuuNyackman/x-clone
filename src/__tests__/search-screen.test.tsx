@@ -36,14 +36,20 @@ const routes = { search: SearchScreen, 'post/[id]': () => null, 'user/[handle]':
 
 const post = (id: string, body: string): Post => ({
   id,
+  entryId: id,
+  entryCreatedAt: '2026-11-25T00:00:00Z',
+  repostedBy: null,
   authorId: 'u1',
   body,
   createdAt: '2026-11-25T00:00:00Z',
   replyCount: 0,
   likeCount: 0,
   likedByMe: false,
+  repostCount: 0,
+  repostedByMe: false,
   author: { handle: 'alice', displayName: 'Alice', avatarUrl: null },
   media: [],
+  quote: null,
 });
 
 function signIn(userId: string | undefined) {

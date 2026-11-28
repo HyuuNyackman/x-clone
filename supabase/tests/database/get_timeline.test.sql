@@ -1,5 +1,6 @@
 -- get_timeline (タイムライン取得 RPC) の構造・権限・keyset ページネーションを確かめる (XCL-55)。
--- 対象のマイグレーション: 20261124160000_create_get_timeline.sql, 20261126100000_add_avatar_url_to_post_rpcs.sql
+-- 対象のマイグレーション: 20261124160000_create_get_timeline.sql, 20261126100000_add_avatar_url_to_post_rpcs.sql,
+--   20261129120000_add_reposts_to_post_rpcs.sql (エントリの形。リポストの詳しい確認は post_entries.test.sql)
 -- 実行: supabase test db (トランザクションの中で動き、最後に rollback する)
 
 begin;
@@ -172,7 +173,8 @@ select is(
 );
 
 -- ===== フォロー中だけ (p_following_only) =====
--- u1 が u2 をフォローすると、u2 の投稿 (p2, p4) だけが出る。自分の投稿は含まれない。
+-- u1 が u2 をフォローすると、u2 の投稿 (p2, p4) と u2 のリポスト (p1 の) だけが出る。自分の投稿は含まれない。
+-- 並びはエントリの時刻 (リポストならリポストした時刻)。
 
 select is(
   (select count(*)::int from public.get_timeline(null, null, 50, true)),
@@ -184,9 +186,9 @@ insert into public.follows (follower_id, followee_id) values
   ('d1000000-0000-0000-0000-000000000001', 'd2000000-0000-0000-0000-000000000002');
 
 select is(
-  (select array_agg(body order by created_at desc, id desc) from public.get_timeline(null, null, 50, true)),
-  array['p4', 'p2'],
-  'フォロー中だけなら、フォローした人 (u2) の投稿だけが新着順で返る'
+  (select array_agg(body order by entry_created_at desc, entry_id desc) from public.get_timeline(null, null, 50, true)),
+  array['p1', 'p4', 'p2'],
+  'フォロー中だけなら、フォローした人 (u2) の投稿とリポストが、エントリの新着順で返る'
 );
 select is(
   (select array_agg(body order by created_at desc, id desc) from public.get_timeline(null, null, 50, false)),
