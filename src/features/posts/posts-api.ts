@@ -84,8 +84,9 @@ const MEDIA_COLUMNS = 'post_media(storage_key, width, height, sort_order)';
 const AUTHOR_COLUMNS = 'profiles!posts_author_id_fkey(handle, display_name, avatar_url)';
 
 // テーブルを直接読むときの列。my_repost は posts!repost_of (この投稿をリポストした行)、
-// quoted は quote_of (この投稿の引用先) の埋め込み。likes と my_repost は自分の行だけに絞って使う (withMine)。
-const COLUMNS = `id, repost_of, author_id, body, created_at, reply_count, like_count, repost_count, likes(user_id), my_repost:posts!posts_repost_of_fkey(id), ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS}, quoted:quote_of(id, author_id, body, created_at, ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS})`;
+// quoted は quote_of (この投稿の引用先) の埋め込み。my_repost は自己参照の FK なので、FK 名ではなく列名 (repost_of) で向きを決める
+// (FK 名だと親・子の両方に当たり、PostgREST が曖昧と判断する)。likes と my_repost は自分の行だけに絞って使う (withMine)。
+const COLUMNS = `id, repost_of, author_id, body, created_at, reply_count, like_count, repost_count, likes(user_id), my_repost:posts!repost_of(id), ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS}, quoted:quote_of(id, author_id, body, created_at, ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS})`;
 
 // ログインしていないとき、likes の埋め込みを 0 件にするためのダミー (どの user_id にも一致しない)。
 const NO_USER = '00000000-0000-0000-0000-000000000000';
