@@ -237,9 +237,6 @@ describe('プロフィール画面の自分の投稿', () => {
 
   it('自分の投稿のカードに削除とブックマークのボタンが出て、押すと操作が呼ばれる', async () => {
     mockPosts([newer]);
-    deletePost.mockImplementation((_id: string, options?: { onSettled?: () => void }) =>
-      options?.onSettled?.(),
-    );
     await renderRouter(routes, { initialUrl: '/profile' });
 
     await fireEvent.press(screen.getByRole('button', { name: 'ブックマーク' }));
@@ -253,8 +250,9 @@ describe('プロフィール画面の自分の投稿', () => {
     expect(confirm).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'この投稿を削除しますか' }),
     );
-    await waitFor(() => expect(deletePost).toHaveBeenCalledWith('p2', expect.anything()));
-    expect(refetch).toHaveBeenCalled();
+    await waitFor(() => expect(deletePost).toHaveBeenCalledWith('p2'));
+    // 一覧からは useDeletePost が楽観的に外すので、画面からは読み直さない。
+    expect(refetch).not.toHaveBeenCalled();
   });
 
   it('削除の確認で「キャンセル」を選ぶと、消さない', async () => {

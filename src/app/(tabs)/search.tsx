@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { ErrorMessages } from '@/components/error-messages';
 import { Screen } from '@/components/screen';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { PostCard } from '@/features/posts/post-card';
@@ -20,6 +21,7 @@ import {
   useSearchPosts,
   useSearchUsers,
 } from '@/features/search/use-search';
+import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
 
 type SearchTab = 'posts' | 'users';
 
@@ -43,18 +45,8 @@ export default function SearchScreen() {
   const postList = useMemo(() => flattenTimeline(posts.data), [posts.data]);
 
   const active = tab === 'posts' ? posts : users;
-  const [refreshing, setRefreshing] = useState(false);
-
   // 引っぱって更新したときは、開いているタブの結果を読み直す。検索の語が空なら何もしない。
-  const refresh = async () => {
-    if (query.length === 0) return;
-    setRefreshing(true);
-    try {
-      await active.refetch();
-    } finally {
-      setRefreshing(false);
-    }
-  };
+  const pullToRefresh = usePullToRefresh(() => active.refetch(), { enabled: query.length > 0 });
   const emptyMessage =
     query.length === 0
       ? 'キーワードを入力してください'
@@ -93,15 +85,11 @@ export default function SearchScreen() {
           </Pressable>
         ))}
       </View>
-      {active.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{active.error.message}</Text>
-      ) : null}
-      {toggleLike.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{toggleLike.error.message}</Text>
-      ) : null}
-      {toggleBookmark.isError ? (
-        <Text className="px-4 py-3 text-sm text-danger">{toggleBookmark.error.message}</Text>
-      ) : null}
+      <ErrorMessages kind="load" errors={[active.error]} />
+      <ErrorMessages
+        kind="action"
+        errors={[toggleLike.error, toggleBookmark.error, deletePost.error]}
+      />
       {tab === 'posts' ? (
         <FlashList
           testID="search-posts"
@@ -129,8 +117,8 @@ export default function SearchScreen() {
             if (posts.hasNextPage && !posts.isFetchingNextPage) void posts.fetchNextPage();
           }}
           onEndReachedThreshold={0.5}
-          refreshing={refreshing}
-          onRefresh={() => void refresh()}
+          refreshing={pullToRefresh.refreshing}
+          onRefresh={pullToRefresh.onRefresh}
           ListEmptyComponent={
             <Text className="px-4 py-6 text-center text-muted">{emptyMessage}</Text>
           }
@@ -165,8 +153,8 @@ export default function SearchScreen() {
               </View>
             </Pressable>
           )}
-          refreshing={refreshing}
-          onRefresh={() => void refresh()}
+          refreshing={pullToRefresh.refreshing}
+          onRefresh={pullToRefresh.onRefresh}
           ListEmptyComponent={
             <Text className="px-4 py-6 text-center text-muted">{emptyMessage}</Text>
           }
