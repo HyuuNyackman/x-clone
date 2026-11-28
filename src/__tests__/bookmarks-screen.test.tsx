@@ -10,10 +10,6 @@ jest.mock('@/features/posts/use-posts', () => ({
   useBookmarks: jest.fn(),
   useToggleBookmark: jest.fn(),
 }));
-// flash-list は ESM のままで jest が読めないので、同じ props を受ける FlatList に差し替える。
-jest.mock('@shopify/flash-list', () => ({
-  FlashList: jest.requireActual('react-native').FlatList,
-}));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 const routes = {
@@ -72,6 +68,9 @@ describe('ブックマーク画面', () => {
   it('末尾に達すると次のページを読む', async () => {
     setup();
     await renderRouter(routes, { initialUrl: '/bookmarks' });
+    // 本物の FlashList は、中身が画面より短いと描いた直後に onEndReached を呼ぶ。
+    // ここではスクロールで末尾に達したときだけを見るので、それまでの呼び出しを数えない。
+    fetchNextPage.mockClear();
     fireEvent(screen.getByTestId('bookmarks-list'), 'onEndReached');
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });

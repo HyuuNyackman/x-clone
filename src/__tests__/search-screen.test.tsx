@@ -26,10 +26,6 @@ jest.mock('@/features/search/use-search', () => ({
   useSearchPosts: jest.fn(),
   useSearchUsers: jest.fn(),
 }));
-// FlashList は jest で変換されない ESM なので、FlatList で代える。
-jest.mock('@shopify/flash-list', () => ({
-  FlashList: jest.requireActual('react-native').FlatList,
-}));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/auth-store', () => ({ useAuthStore: jest.fn() }));
 
