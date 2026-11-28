@@ -28,13 +28,19 @@ function tabIcon(name: IconName, outline: IconName) {
   return TabIcon;
 }
 
-const icons = {
-  home: tabIcon('home', 'home-outline'),
-  search: tabIcon('search', 'search-outline'),
-  notifications: tabIcon('notifications', 'notifications-outline'),
-  bookmarks: tabIcon('bookmark', 'bookmark-outline'),
-  profile: tabIcon('person', 'person-outline'),
-  settings: tabIcon('settings', 'settings-outline'),
+// ラベルの文字を出さないので、読み上げのラベルを title で明示する。
+// 指定しないと、React Navigation は iOS でだけ title から作り、Web と Android ではアイコンの文字が名前になる。
+function tabOptions(title: string, name: IconName, outline: IconName) {
+  return { title, tabBarAccessibilityLabel: title, tabBarIcon: tabIcon(name, outline) };
+}
+
+const tabs = {
+  home: tabOptions('ホーム', 'home', 'home-outline'),
+  search: tabOptions('検索', 'search', 'search-outline'),
+  notifications: tabOptions('通知', 'notifications', 'notifications-outline'),
+  bookmarks: tabOptions('ブックマーク', 'bookmark', 'bookmark-outline'),
+  profile: tabOptions('プロフィール', 'person', 'person-outline'),
+  settings: tabOptions('設定', 'settings', 'settings-outline'),
 };
 
 export default function TabsLayout() {
@@ -59,7 +65,7 @@ export default function TabsLayout() {
   }
 
   return (
-    // 6 つのタブはアイコンだけにする。title は読み上げのラベル (tabBarAccessibilityLabel) に使われる。
+    // 6 つのタブはアイコンだけにする。
     // 選択中の色はテーマの primary、それ以外は muted のトークン。
     <Tabs
       screenOptions={{
@@ -68,22 +74,15 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colorHex[colorScheme].muted,
       }}
     >
-      <Tabs.Screen name="home" options={{ title: 'ホーム', tabBarIcon: icons.home }} />
-      <Tabs.Screen name="search" options={{ title: '検索', tabBarIcon: icons.search }} />
+      <Tabs.Screen name="home" options={tabs.home} />
+      <Tabs.Screen name="search" options={tabs.search} />
       <Tabs.Screen
         name="notifications"
-        options={{
-          title: '通知',
-          tabBarIcon: icons.notifications,
-          tabBarBadge: badgeLabel(unread),
-        }}
+        options={{ ...tabs.notifications, tabBarBadge: badgeLabel(unread) }}
       />
-      <Tabs.Screen
-        name="bookmarks"
-        options={{ title: 'ブックマーク', tabBarIcon: icons.bookmarks }}
-      />
-      <Tabs.Screen name="profile" options={{ title: 'プロフィール', tabBarIcon: icons.profile }} />
-      <Tabs.Screen name="settings" options={{ title: '設定', tabBarIcon: icons.settings }} />
+      <Tabs.Screen name="bookmarks" options={tabs.bookmarks} />
+      <Tabs.Screen name="profile" options={tabs.profile} />
+      <Tabs.Screen name="settings" options={tabs.settings} />
     </Tabs>
   );
 }

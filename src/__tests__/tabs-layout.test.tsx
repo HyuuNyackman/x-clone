@@ -39,11 +39,11 @@ function setup(unread: number) {
 }
 
 function tab(label: string) {
-  return screen.getByRole('button', { name: new RegExp(`^${label}`) });
+  return screen.getByRole('button', { name: label });
 }
 
 describe('下のタブ', () => {
-  it('各タブに、読み上げ用のラベルがある', async () => {
+  it('各タブに、読み上げ用のラベル (title そのまま) がある', async () => {
     setup(0);
     await renderRouter(routes, { initialUrl: '/home' });
     for (const label of tabs) {
