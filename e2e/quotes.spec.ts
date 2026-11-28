@@ -20,7 +20,12 @@ test('投稿を引用すると埋め込みつきで出て、元を消すと「�
 
   // リポストのメニューから「引用」を選ぶ。Web ではメニューが閉じるときに同じ名前のボタンが
   // 二重に見えることがある (XCL-186) ので、見えている方を押す。
-  await timeline.getByRole('button', { name: 'リポストする' }).first().click();
+  // 「おすすめ」には並行して動く他のテストの投稿も出るので、自分の投稿のカードの中で押す。
+  await timeline
+    .getByRole('link', { name: /の投稿を開く$/ })
+    .filter({ hasText: original })
+    .getByRole('button', { name: 'リポストする' })
+    .click();
   await page
     .getByLabel('メニューを閉じる')
     .getByRole('button', { name: '引用する' })
@@ -39,7 +44,10 @@ test('投稿を引用すると埋め込みつきで出て、元を消すと「�
 
   // タイムラインに、元の投稿を埋め込んだ引用が出る (再読み込みしても残る)。
   await page.reload();
-  const embed = timeline.getByRole('link', { name: '引用元の投稿を開く' });
+  const embed = timeline
+    .getByRole('link', { name: /の投稿を開く$/ })
+    .filter({ hasText: quoteText })
+    .getByRole('link', { name: '引用元の投稿を開く' });
   await expect(timeline.getByText(quoteText)).toBeVisible();
   await expect(embed).toContainText(original);
 
@@ -58,10 +66,11 @@ test('投稿を引用すると埋め込みつきで出て、元を消すと「�
     .click();
 
   // 引用は残り、「元の投稿は削除されました」と出る。
-  await expect(timeline.getByText('元の投稿は削除されました')).toBeVisible();
-  await expect(timeline.getByText(quoteText)).toBeVisible();
+  const quoteCard = timeline
+    .getByRole('link', { name: /の投稿を開く$/ })
+    .filter({ hasText: quoteText });
+  await expect(quoteCard.getByText('元の投稿は削除されました')).toBeVisible();
   await page.reload();
-  await expect(timeline.getByText(quoteText)).toBeVisible();
-  await expect(timeline.getByText('元の投稿は削除されました')).toBeVisible();
+  await expect(quoteCard.getByText('元の投稿は削除されました')).toBeVisible();
   await expect(timeline.getByText(original)).toHaveCount(0);
 });
