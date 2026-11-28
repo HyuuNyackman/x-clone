@@ -1,5 +1,6 @@
 import {
   fetchFollowCounts,
+  fetchFollowList,
   fetchProfile,
   fetchProfileByHandle,
   initialHandleFor,
@@ -141,5 +142,72 @@ describe('fetchFollowCounts', () => {
       select: () => ({ eq: () => Promise.resolve({ count: null, error: { message: 'ng' } }) }),
     })) as never);
     await expect(fetchFollowCounts(USER_ID)).rejects.toThrow('ng');
+  });
+});
+
+describe('fetchFollowList', () => {
+  const BOB = 'b2000000-0000-0000-0000-000000000002';
+  const CAROL = 'c3000000-0000-0000-0000-000000000003';
+  const bobRow = { ...row, id: BOB, handle: 'bob', display_name: 'Bob' };
+  const carolRow = { ...row, id: CAROL, handle: 'carol', display_name: 'Carol' };
+
+  // from().select().eq().or()?.order().order().limit() の連鎖を差し替える。
+  function listChain(result: unknown) {
+    const node: Record<string, jest.Mock> = {};
+    node.select = jest.fn(() => node);
+    node.eq = jest.fn(() => node);
+    node.or = jest.fn(() => node);
+    node.order = jest.fn(() => node);
+    node.limit = jest.fn().mockResolvedValue(result);
+    from.mockReturnValue(node as never);
+    return node;
+  }
+
+  it('フォロー中: 自分が follower の行を、フォローした新しい順に読み、相手のプロフィールにする', async () => {
+    const node = listChain({
+      data: [
+        { created_at: '2026-11-27T00:00:00Z', followee_id: BOB, user: bobRow },
+        { created_at: '2026-11-26T00:00:00Z', followee_id: CAROL, user: carolRow },
+      ],
+      error: null,
+    });
+    const page = await fetchFollowList(USER_ID, 'following', null, 2);
+
+    expect(from).toHaveBeenCalledWith('follows');
+    expect(node.select.mock.calls[0][0]).toContain('profiles!follows_followee_id_fkey');
+    expect(node.eq).toHaveBeenCalledWith('follower_id', USER_ID);
+    expect(node.or).not.toHaveBeenCalled();
+    expect(node.order).toHaveBeenNthCalledWith(1, 'created_at', { ascending: false });
+    expect(node.order).toHaveBeenNthCalledWith(2, 'followee_id', { ascending: false });
+    expect(node.limit).toHaveBeenCalledWith(2);
+    expect(page.users.map((u) => u.handle)).toEqual(['bob', 'carol']);
+    expect(page.nextCursor).toEqual({ createdAt: '2026-11-26T00:00:00Z', userId: CAROL });
+  });
+
+  it('フォロワー: 自分が followee の行を読み、続きの位置より前だけを読む', async () => {
+    const node = listChain({
+      data: [{ created_at: '2026-11-25T00:00:00Z', follower_id: BOB, user: bobRow }],
+      error: null,
+    });
+    const page = await fetchFollowList(
+      USER_ID,
+      'followers',
+      { createdAt: '2026-11-26T00:00:00Z', userId: CAROL },
+      2,
+    );
+
+    expect(node.select.mock.calls[0][0]).toContain('profiles!follows_follower_id_fkey');
+    expect(node.eq).toHaveBeenCalledWith('followee_id', USER_ID);
+    expect(node.or).toHaveBeenCalledWith(
+      `created_at.lt."2026-11-26T00:00:00Z",and(created_at.eq."2026-11-26T00:00:00Z",follower_id.lt.${CAROL})`,
+    );
+    expect(page.users.map((u) => u.handle)).toEqual(['bob']);
+    // 件数に満たなければ、続きは無い。
+    expect(page.nextCursor).toBeNull();
+  });
+
+  it('失敗したら例外を投げる', async () => {
+    listChain({ data: null, error: { message: 'ng' } });
+    await expect(fetchFollowList(USER_ID, 'following')).rejects.toThrow('ng');
   });
 });

@@ -41,6 +41,8 @@ function RootStack() {
           <Stack.Screen name="profile-edit" />
           <Stack.Screen name="post/[id]" />
           <Stack.Screen name="user/[handle]" />
+          <Stack.Screen name="user/[handle]/following" />
+          <Stack.Screen name="user/[handle]/followers" />
           <Stack.Screen name="compose" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={!isLoggedIn}>

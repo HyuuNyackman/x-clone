@@ -121,3 +121,58 @@ export async function updateAvatar(userId: string, image: ProcessedImage): Promi
   if (old) await removeImages('avatars', [old]).catch(() => undefined);
   return toProfile(data);
 }
+
+// フォロー中・フォロワーの一覧。
+// following: その人がフォローしている人。followers: その人をフォローしている人。
+export type FollowListKind = 'following' | 'followers';
+
+// 一覧の 1 ページの件数。
+export const FOLLOW_LIST_PAGE_SIZE = 20;
+
+// 続きを読む位置。直前のページの最後の行の (フォローした時刻, 相手の id)。
+export type FollowListCursor = { createdAt: string; userId: string };
+
+export type FollowListPage = { users: Profile[]; nextCursor: FollowListCursor | null };
+
+type FollowListRow = {
+  created_at: string;
+  user: ProfileRow | null;
+};
+
+// 一覧の相手側の列と、相手のプロフィールを引く外部キー。
+const FOLLOW_LIST_SIDES = {
+  following: { self: 'follower_id', other: 'followee_id', fkey: 'follows_followee_id_fkey' },
+  followers: { self: 'followee_id', other: 'follower_id', fkey: 'follows_follower_id_fkey' },
+} as const;
+
+// フォロー中・フォロワーの一覧を、フォローした新しい順に 1 ページ読む。
+export async function fetchFollowList(
+  userId: string,
+  kind: FollowListKind,
+  cursor: FollowListCursor | null = null,
+  limit = FOLLOW_LIST_PAGE_SIZE,
+): Promise<FollowListPage> {
+  const { self, other, fkey } = FOLLOW_LIST_SIDES[kind];
+  let query = supabase
+    .from('follows')
+    .select(`created_at, ${other}, user:profiles!${fkey}(${COLUMNS})`)
+    .eq(self, userId);
+  if (cursor) {
+    // (created_at, 相手の id) がカーソルより前の行だけ。同じ時刻の行は相手の id で境目を決める。
+    const at = `"${cursor.createdAt}"`;
+    query = query.or(`created_at.lt.${at},and(created_at.eq.${at},${other}.lt.${cursor.userId})`);
+  }
+  const { data, error } = await query
+    .order('created_at', { ascending: false })
+    .order(other, { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`一覧を読み込めませんでした: ${error.message}`);
+  const rows = (data ?? []) as unknown as (FollowListRow & Record<string, unknown>)[];
+  const last = rows[rows.length - 1];
+  // 件数は follows の行で数える (プロフィールが引けずに飛ばした分があっても、続きはある)。
+  const nextCursor =
+    last && rows.length >= limit
+      ? { createdAt: last.created_at, userId: last[other] as string }
+      : null;
+  return { users: rows.flatMap((row) => (row.user ? [toProfile(row.user)] : [])), nextCursor };
+}

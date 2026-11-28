@@ -87,6 +87,8 @@ const routes = {
   'profile-edit': ProfileEditScreen,
   home: () => null,
   'post/[id]': () => null,
+  'user/[handle]/following': () => null,
+  'user/[handle]/followers': () => null,
 };
 
 beforeEach(() => {
@@ -156,6 +158,16 @@ describe('プロフィール編集画面', () => {
       screen.getByText('ハンドルは半角の小文字英数字とアンダースコアで、3〜15文字にしてください'),
     ).toBeOnTheScreen();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('フォロー数を押すとフォロー中の一覧、フォロワー数を押すとフォロワーの一覧が出る', async () => {
+    await renderRouter(routes, { initialUrl: '/profile' });
+    await fireEvent.press(screen.getByRole('link', { name: 'フォロー数' }));
+    expect(screen).toHavePathname('/user/alice/following');
+
+    await renderRouter(routes, { initialUrl: '/profile' });
+    await fireEvent.press(screen.getByRole('link', { name: 'フォロワー数' }));
+    expect(screen).toHavePathname('/user/alice/followers');
   });
 
   it('読み込みに失敗したら、そのメッセージを出す', async () => {

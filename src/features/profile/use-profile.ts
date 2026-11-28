@@ -1,13 +1,15 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/features/auth/auth-store';
 import {
   fetchFollowCounts,
+  fetchFollowList,
   fetchProfile,
   fetchProfileByHandle,
   updateAvatar,
   updateProfile,
 } from '@/features/profile/profile-api';
+import type { FollowListCursor, FollowListKind, Profile } from '@/features/profile/profile-api';
 import type { ProcessedImage } from '@/features/media/image-processing';
 import type { ProfileValues } from '@/features/profile/schemas';
 
@@ -62,4 +64,33 @@ export function useFollowCounts(userId: string | undefined) {
     queryFn: () => fetchFollowCounts(userId as string),
     enabled: Boolean(userId),
   });
+}
+
+export const followListKey = (kind: FollowListKind, userId: string | undefined) =>
+  ['follows', 'list', kind, userId] as const;
+
+// フォロー中・フォロワーの一覧 (フォローした新しい順)。20 件ずつ読む。
+export function useFollowList(kind: FollowListKind, userId: string | undefined) {
+  return useInfiniteQuery({
+    queryKey: followListKey(kind, userId),
+    queryFn: ({ pageParam }) => fetchFollowList(userId as string, kind, pageParam),
+    initialPageParam: null as FollowListCursor | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    enabled: Boolean(userId),
+  });
+}
+
+// 読んだページを 1 つの一覧にする (ページの境目で同じ人が重なっても 1 回だけ出す)。
+export function flattenFollowList(data: { pages: { users: Profile[] }[] } | undefined): Profile[] {
+  const seen = new Set<string>();
+  const users: Profile[] = [];
+  for (const page of data?.pages ?? []) {
+    for (const user of page.users) {
+      if (!seen.has(user.id)) {
+        seen.add(user.id);
+        users.push(user);
+      }
+    }
+  }
+  return users;
 }
