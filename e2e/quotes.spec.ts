@@ -54,7 +54,8 @@ test('投稿を引用すると埋め込みつきで出て、元を消すと「�
   // 埋め込みを押すと、元の投稿の詳細へ移る。
   await embed.click();
   await expect(page).toHaveURL(/\/post\//);
-  await expect(page.getByText(original).first()).toBeVisible();
+  // 下のホーム画面 (隠れている) にも同じ本文があるので、見えている方で確かめる。
+  await expect(page.getByText(original).filter({ visible: true }).first()).toBeVisible();
   await page.goto('/home');
 
   // 元の投稿を消す (引用の投稿にも元の本文が出るので、引用の本文を含まないカードを選ぶ)。
