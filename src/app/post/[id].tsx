@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FlatList, Text, View } from 'react-native';
 
+import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
@@ -46,8 +47,6 @@ export default function PostDetailScreen() {
   const body = useWatch({ control, name: 'body' });
   const remaining = POST_MAX_LENGTH - body.length;
   const canSubmit = body.trim().length > 0 && remaining >= 0;
-
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   const onSubmit = handleSubmit(async ({ body: text }) => {
     setError(null);
@@ -101,7 +100,7 @@ export default function PostDetailScreen() {
   return (
     <Screen>
       <View className="flex-row items-center gap-3 border-b border-border px-4 py-3">
-        <Button label="戻る" variant="outline" onPress={back} />
+        <BackButton />
         <Text className="text-xl font-extrabold text-foreground">投稿</Text>
       </View>
       <FlatList

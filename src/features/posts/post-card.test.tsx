@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { PostCard } from '@/features/posts/post-card';
 import type { Post } from '@/features/posts/posts-api';
 import { confirm } from '@/lib/confirm';
+import { colorHex } from '@/theme/tokens';
 
 jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
 const mockConfirm = jest.mocked(confirm);
@@ -35,14 +36,27 @@ describe('PostCard のアバター', () => {
   });
 });
 
+describe('PostCard の返信の数', () => {
+  it('アイコンと数を出し、読み上げは「リプライ数」', async () => {
+    await render(
+      <PostCard post={post({ replyCount: 2 })} canDelete={false} onDelete={jest.fn()} />,
+    );
+    const reply = screen.getByLabelText('リプライ数');
+    expect(within(reply).getByTestId('icon-chatbubble-outline')).toBeTruthy();
+    expect(within(reply).getByText('2')).toBeTruthy();
+  });
+});
+
 describe('PostCard のいいねボタン', () => {
   it('いいね数を出し、押すと「いいねする」で呼ぶ', async () => {
     const onToggleLike = jest.fn();
     await render(
       <PostCard post={post()} canDelete={false} onDelete={jest.fn()} onToggleLike={onToggleLike} />,
     );
-    expect(screen.getByText('♡ 3')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'いいね' }));
+    const button = screen.getByRole('button', { name: 'いいね' });
+    expect(within(button).getByText('3')).toBeTruthy();
+    expect(within(button).getByTestId('icon-heart-outline')).toBeTruthy();
+    await fireEvent.press(button);
     expect(onToggleLike).toHaveBeenCalledWith('p1', true);
   });
 
@@ -56,9 +70,30 @@ describe('PostCard のいいねボタン', () => {
         onToggleLike={onToggleLike}
       />,
     );
-    expect(screen.getByText('♥ 4')).toBeTruthy();
+    const button = screen.getByRole('button', { name: 'いいねを取り消す' });
+    expect(within(button).getByText('4')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'いいねを取り消す' }));
     expect(onToggleLike).toHaveBeenCalledWith('p1', false);
+  });
+
+  it('いいねを押して、いいね済みになると、塗りつぶしのアイコンを like の色で出す', async () => {
+    const onToggleLike = jest.fn();
+    const { rerender } = await render(
+      <PostCard post={post()} canDelete={false} onDelete={jest.fn()} onToggleLike={onToggleLike} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'いいね' }));
+    expect(onToggleLike).toHaveBeenCalledWith('p1', true);
+    await rerender(
+      <PostCard
+        post={post({ likedByMe: true, likeCount: 4 })}
+        canDelete={false}
+        onDelete={jest.fn()}
+        onToggleLike={onToggleLike}
+      />,
+    );
+    const icon = screen.getByTestId('icon-heart');
+    expect(screen.queryByTestId('icon-heart-outline')).toBeNull();
+    expect(icon).toHaveStyle({ color: colorHex.light.like });
   });
 
   it('onToggleLike が無ければ、ボタンを出さない', async () => {
@@ -114,7 +149,9 @@ describe('PostCard のブックマークボタン', () => {
         onToggleBookmark={onToggleBookmark}
       />,
     );
-    await fireEvent.press(screen.getByRole('button', { name: 'ブックマーク' }));
+    const button = screen.getByRole('button', { name: 'ブックマーク' });
+    expect(within(button).getByTestId('icon-bookmark-outline')).toBeTruthy();
+    await fireEvent.press(button);
     expect(onToggleBookmark).toHaveBeenCalledWith('p1', true);
   });
 
@@ -129,7 +166,10 @@ describe('PostCard のブックマークボタン', () => {
         onToggleBookmark={onToggleBookmark}
       />,
     );
-    await fireEvent.press(screen.getByRole('button', { name: 'ブックマークを解除' }));
+    const button = screen.getByRole('button', { name: 'ブックマークを解除' });
+    expect(within(button).getByTestId('icon-bookmark')).toBeTruthy();
+    expect(within(button).queryByTestId('icon-bookmark-outline')).toBeNull();
+    await fireEvent.press(button);
     expect(onToggleBookmark).toHaveBeenCalledWith('p1', false);
   });
 

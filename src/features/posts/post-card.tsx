@@ -1,9 +1,78 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { Icon, type IconName, useIconColors } from '@/components/icon';
 import { PostImages } from '@/features/posts/post-images';
 import type { Post } from '@/features/posts/posts-api';
 import { confirm } from '@/lib/confirm';
+
+type ActionColor = 'like' | 'repost' | 'primary';
+
+type PostActionProps = {
+  id: string;
+  icon: IconName;
+  activeIcon: IconName;
+  // 押した状態 (いいね済み・ブックマーク済み) なら、塗りつぶしのアイコンを activeColor の色で出す。
+  active: boolean;
+  activeColor: ActionColor;
+  // 数を出さないもの (ブックマーク) は undefined。
+  count?: number;
+  accessibilityLabel: string;
+  // 無ければ、押せない表示だけにする (返信の数)。
+  onPress?: () => void;
+};
+
+const activeText: Record<ActionColor, string> = {
+  like: 'text-like',
+  repost: 'text-repost',
+  primary: 'text-primary',
+};
+
+// 投稿のカードの下の操作 1 つ分 (アイコンと数)。リポストなどもこの形で足す。
+function PostAction({
+  icon,
+  activeIcon,
+  active,
+  activeColor,
+  count,
+  accessibilityLabel,
+  onPress,
+}: PostActionProps) {
+  const colors = useIconColors();
+  const body = (
+    <View className="flex-row items-center gap-1">
+      <Icon
+        name={active ? activeIcon : icon}
+        color={active ? colors[activeColor] : colors.muted}
+        size={18}
+      />
+      {count !== undefined ? (
+        <Text className={`text-sm ${active ? activeText[activeColor] : 'text-muted'}`}>
+          {count}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={accessibilityLabel}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      hitSlop={8}
+    >
+      {body}
+    </Pressable>
+  );
+}
 
 type PostCardProps = {
   post: Post;
@@ -45,6 +114,41 @@ export function PostCard({
     });
     if (ok) onDelete(post.id);
   };
+
+  const actions: PostActionProps[] = [
+    {
+      id: 'reply',
+      icon: 'chatbubble-outline',
+      activeIcon: 'chatbubble',
+      active: false,
+      activeColor: 'primary',
+      count: post.replyCount,
+      accessibilityLabel: 'リプライ数',
+    },
+  ];
+  if (onToggleLike) {
+    actions.push({
+      id: 'like',
+      icon: 'heart-outline',
+      activeIcon: 'heart',
+      active: post.likedByMe,
+      activeColor: 'like',
+      count: post.likeCount,
+      accessibilityLabel: post.likedByMe ? 'いいねを取り消す' : 'いいね',
+      onPress: () => onToggleLike(post.id, !post.likedByMe),
+    });
+  }
+  if (onToggleBookmark) {
+    actions.push({
+      id: 'bookmark',
+      icon: 'bookmark-outline',
+      activeIcon: 'bookmark',
+      active: bookmarked,
+      activeColor: 'primary',
+      accessibilityLabel: bookmarked ? 'ブックマークを解除' : 'ブックマーク',
+      onPress: () => onToggleBookmark(post.id, !bookmarked),
+    });
+  }
 
   const content = (
     <View className="flex-row gap-3 border-b border-border px-4 py-3">
@@ -94,38 +198,10 @@ export function PostCard({
         </View>
         <Text className="text-base text-foreground">{post.body}</Text>
         <PostImages media={post.media} />
-        <View className="flex-row items-center gap-4">
-          <Text accessibilityLabel="リプライ数" className="text-sm text-muted">
-            返信 {post.replyCount}
-          </Text>
-          {onToggleLike ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={post.likedByMe ? 'いいねを取り消す' : 'いいね'}
-              accessibilityState={{ selected: post.likedByMe }}
-              onPress={() => onToggleLike(post.id, !post.likedByMe)}
-              hitSlop={8}
-            >
-              <Text
-                className={`text-sm ${post.likedByMe ? 'font-bold text-danger' : 'text-muted'}`}
-              >
-                {post.likedByMe ? '♥' : '♡'} {post.likeCount}
-              </Text>
-            </Pressable>
-          ) : null}
-          {onToggleBookmark ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={bookmarked ? 'ブックマークを解除' : 'ブックマーク'}
-              accessibilityState={{ selected: bookmarked }}
-              onPress={() => onToggleBookmark(post.id, !bookmarked)}
-              hitSlop={8}
-            >
-              <Text className={`text-sm ${bookmarked ? 'font-bold text-primary' : 'text-muted'}`}>
-                {bookmarked ? '★' : '☆'}
-              </Text>
-            </Pressable>
-          ) : null}
+        <View className="flex-row items-center gap-6">
+          {actions.map((action) => (
+            <PostAction key={action.id} {...action} />
+          ))}
         </View>
       </View>
     </View>

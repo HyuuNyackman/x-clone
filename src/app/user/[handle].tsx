@@ -2,7 +2,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
-import { Button } from '@/components/button';
+import { BackButton } from '@/components/back-button';
 import { Screen } from '@/components/screen';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { PostCard } from '@/features/posts/post-card';
@@ -54,8 +54,6 @@ export default function UserProfileScreen() {
     }
   };
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
-
   const header = (
     <View>
       {user ? (
@@ -105,7 +103,7 @@ export default function UserProfileScreen() {
   return (
     <Screen>
       <View className="flex-row items-center gap-3 border-b border-border px-4 py-3">
-        <Button label="戻る" variant="outline" onPress={back} />
+        <BackButton />
         <Text className="text-xl font-extrabold text-foreground">プロフィール</Text>
       </View>
       <FlatList

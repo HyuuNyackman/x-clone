@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import PostDetailScreen from '@/app/post/[id]';
@@ -72,7 +72,7 @@ describe('投稿詳細画面', () => {
     await renderRouter(routes, { initialUrl: '/post/p1' });
     expect(screen.getByText('元の投稿')).toBeTruthy();
     expect(screen.getByText('最初の返信')).toBeTruthy();
-    expect(screen.getByText('返信 1')).toBeTruthy();
+    expect(within(screen.getAllByLabelText('リプライ数')[0]).getByText('1')).toBeTruthy();
     expect(usePost).toHaveBeenCalledWith('p1');
   });
 
