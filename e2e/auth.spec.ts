@@ -8,6 +8,21 @@ async function signUp(page: Page, email: string) {
   await setupProfile(page, uniqueHandle(), 'E2E User');
 }
 
+// ホームに入り、タイムラインの読み込みが失敗せずに終わったことを確かめる。
+// タイムラインは Supabase から読むので、ローカルの Supabase に接続できていることの確認も兼ねる。
+async function expectHomeLoaded(page: Page) {
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole('button', { name: '投稿を作成' })).toBeVisible();
+  // 読み込みが終わると、投稿のカード (いいねのボタン) か、空の表示の文が出る。
+  await expect(
+    page
+      .getByRole('button', { name: /^いいね/ })
+      .or(page.getByText('まだ投稿がありません'))
+      .first(),
+  ).toBeVisible();
+  await expect(page.getByTestId('timeline-error')).toHaveCount(0);
+}
+
 async function signOut(page: Page) {
   await page.getByRole('tab', { name: '設定', exact: true }).click();
   await page.getByRole('button', { name: 'ログアウト' }).click();
@@ -19,12 +34,9 @@ test('未ログインで開くと、ログイン画面に移る', async ({ page 
   await expect(page.getByRole('button', { name: 'ログイン' })).toBeVisible();
 });
 
-test('サインアップすると、ホームに入れて、ローカルの Supabase に接続できている', async ({
-  page,
-}) => {
+test('サインアップすると、ホームに入れて、タイムラインを読める', async ({ page }) => {
   await signUp(page, uniqueEmail());
-  await expect(page).toHaveURL(/\/home$/);
-  await expect(page.getByText('データベース: 接続OK')).toBeVisible();
+  await expectHomeLoaded(page);
 });
 
 test('ログアウトすると、ログイン画面に戻る', async ({ page }) => {
@@ -40,8 +52,7 @@ test('ログアウトすると、ログイン画面に戻る', async ({ page }) 
 
 test('ログアウトした後に、ブラウザの「戻る」でホームに戻れない', async ({ page }) => {
   await signUp(page, uniqueEmail());
-  await expect(page).toHaveURL(/\/home$/);
-  await expect(page.getByText('データベース: 接続OK')).toBeVisible();
+  await expectHomeLoaded(page);
   await signOut(page);
   await expect(page).toHaveURL(/\/login$/);
 
@@ -49,7 +60,7 @@ test('ログアウトした後に、ブラウザの「戻る」でホームに�
 
   // 戻った先がログインが要らない画面 (ログイン / サインアップ) のままで、ホームは見えない。
   await expect(page).toHaveURL(/\/(login|signup)$/);
-  await expect(page.getByText('データベース')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '投稿を作成' })).toHaveCount(0);
 });
 
 test('作ったアカウントで、ログインし直せる', async ({ page }) => {
