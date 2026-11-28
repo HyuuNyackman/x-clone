@@ -15,6 +15,7 @@ import {
 } from '@/features/posts/use-posts';
 import { ProfileFieldError } from '@/features/profile/profile-api';
 import { useFollowCounts, useProfile, useSaveProfile } from '@/features/profile/use-profile';
+import { confirm } from '@/lib/confirm';
 
 // Supabase にも QueryClient にも繋がないよう、フックを差し替える。
 jest.mock('@/features/profile/use-profile', () => ({
@@ -32,6 +33,7 @@ jest.mock('@/features/posts/use-posts', () => ({
   useUserPosts: jest.fn(),
 }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/confirm', () => ({ confirm: jest.fn() }));
 jest.mock('@/features/auth/auth-store', () => ({ useAuthStore: jest.fn() }));
 
 const USER_ID = 'a1000000-0000-0000-0000-000000000001';
@@ -228,9 +230,22 @@ describe('プロフィール画面の自分の投稿', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'いいね' }));
     expect(toggleLike).toHaveBeenCalledWith({ postId: 'p2', liked: true });
 
+    jest.mocked(confirm).mockResolvedValue(true);
     await fireEvent.press(screen.getByRole('button', { name: '投稿を削除' }));
-    expect(deletePost).toHaveBeenCalledWith('p2', expect.anything());
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'この投稿を削除しますか' }),
+    );
+    await waitFor(() => expect(deletePost).toHaveBeenCalledWith('p2', expect.anything()));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it('削除の確認で「キャンセル」を選ぶと、消さない', async () => {
+    mockPosts([newer]);
+    jest.mocked(confirm).mockResolvedValue(false);
+    await renderRouter(routes, { initialUrl: '/profile' });
+    await fireEvent.press(screen.getByRole('button', { name: '投稿を削除' }));
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(deletePost).not.toHaveBeenCalled();
   });
 });
 
