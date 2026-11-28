@@ -49,14 +49,20 @@ const toggleLike = jest.fn();
 function makePost(id: string, body: string, createdAt: string): Post {
   return {
     id,
+    entryId: id,
+    entryCreatedAt: createdAt,
+    repostedBy: null,
     authorId: USER_ID,
     body,
     createdAt,
     replyCount: 0,
     likeCount: 0,
     likedByMe: false,
+    repostCount: 0,
+    repostedByMe: false,
     author: { handle: 'alice', displayName: 'Alice', avatarUrl: null },
     media: [],
+    quote: null,
   };
 }
 

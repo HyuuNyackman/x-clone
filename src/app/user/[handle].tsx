@@ -109,7 +109,7 @@ export default function UserProfileScreen() {
       <FlatList
         testID="user-posts"
         data={flattenTimeline(posts.data)}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => item.entryId}
         ListHeaderComponent={header}
         onEndReached={() => {
           if (posts.hasNextPage && !posts.isFetchingNextPage) void posts.fetchNextPage();

@@ -20,14 +20,20 @@ const routes = {
 
 const post = (n: number): Post => ({
   id: `p${n}`,
+  entryId: `p${n}`,
+  entryCreatedAt: '2026-11-25T00:00:00Z',
+  repostedBy: null,
   authorId: 'u1',
   body: `投稿 ${n}`,
   createdAt: '2026-11-25T00:00:00Z',
   replyCount: 0,
   likeCount: 0,
   likedByMe: false,
+  repostCount: 0,
+  repostedByMe: false,
   author: { handle: 'alice', displayName: 'Alice', avatarUrl: null },
   media: [],
+  quote: null,
 });
 
 const fetchNextPage = jest.fn();

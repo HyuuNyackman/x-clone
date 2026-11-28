@@ -90,7 +90,7 @@ export default function ProfileScreen() {
       <FlatList
         testID="profile-posts"
         data={postList}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => item.entryId}
         ListHeaderComponent={header}
         onEndReached={() => {
           if (posts.hasNextPage && !posts.isFetchingNextPage) void posts.fetchNextPage();

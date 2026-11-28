@@ -1,25 +1,11 @@
 import {
-  attachMedia,
   TIMELINE_PAGE_SIZE,
-  type Post,
+  toEntryPage,
   type TimelineCursor,
   type TimelinePage,
 } from '@/features/posts/posts-api';
 import type { Profile } from '@/features/profile/profile-api';
 import { supabase } from '@/lib/supabase';
-
-type SearchPostRow = {
-  id: string;
-  author_id: string;
-  body: string;
-  created_at: string;
-  handle: string;
-  display_name: string;
-  avatar_url: string | null;
-  reply_count: number;
-  like_count: number;
-  liked_by_me: boolean;
-};
 
 type SearchUserRow = {
   id: string;
@@ -29,7 +15,7 @@ type SearchUserRow = {
   bio: string;
 };
 
-// 投稿の検索 (RPC search_posts)。get_timeline と同じ (created_at, id) のカーソルで続きを読む。
+// 投稿の検索 (RPC search_posts)。get_timeline と同じ (entry_created_at, entry_id) のカーソルで続きを読む。
 export async function searchPostsPage(
   query: string,
   cursor: TimelineCursor | null,
@@ -42,23 +28,7 @@ export async function searchPostsPage(
     p_limit: limit,
   });
   if (error) throw new Error(`投稿を検索できませんでした: ${error.message}`);
-  const posts = ((data ?? []) as unknown as SearchPostRow[]).map((row): Post => ({
-    id: row.id,
-    authorId: row.author_id,
-    body: row.body,
-    createdAt: row.created_at,
-    replyCount: row.reply_count,
-    likeCount: row.like_count,
-    likedByMe: row.liked_by_me,
-    author: { handle: row.handle, displayName: row.display_name, avatarUrl: row.avatar_url },
-    media: [],
-  }));
-  await attachMedia(posts);
-  const last = posts[posts.length - 1];
-  return {
-    posts,
-    nextCursor: last && posts.length >= limit ? { createdAt: last.createdAt, id: last.id } : null,
-  };
+  return toEntryPage(data, limit);
 }
 
 // ユーザーの検索 (RPC search_users)。ページ送りはなく、上位の件数だけ返す。

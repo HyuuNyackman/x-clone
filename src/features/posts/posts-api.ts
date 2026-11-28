@@ -7,18 +7,44 @@ export type PostMedia = { storageKey: string; width: number; height: number };
 // 1 投稿に付けられる画像の上限 (post_media_sort_order_range と揃える)。
 export const MAX_POST_IMAGES = 4;
 
+export type PostAuthor = { handle: string; displayName: string; avatarUrl: string | null };
+
+// 引用先の投稿 (埋め込みで出す分だけ)。
+export type QuotedPost = {
+  id: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+  author: PostAuthor;
+  media: PostMedia[];
+};
+
+// 一覧の 1 行 (エントリ) と、表示する投稿 (ADR-0040、設計メモ 5.4)。
+// id などは表示する投稿 (リポストなら元の投稿)。いいね・ブックマーク・削除は id で行う。
+// entryId / entryCreatedAt は一覧の key とページ送りのカーソルに使う (リポストならリポスト行、
+// そうでなければ投稿そのもの)。テーブルを直接読む経路では、いつも投稿そのもの。
 export type Post = {
   id: string;
+  entryId: string;
+  entryCreatedAt: string;
+  // リポストした人。リポストのエントリでなければ null。
+  repostedBy: { id: string; handle: string; displayName: string } | null;
   authorId: string;
   body: string;
   createdAt: string;
   replyCount: number;
   likeCount: number;
   likedByMe: boolean;
-  author: { handle: string; displayName: string; avatarUrl: string | null };
+  repostCount: number;
+  repostedByMe: boolean;
+  author: PostAuthor;
   // 表示順。画像がなければ空配列。
   media: PostMedia[];
+  // 引用先。引用でない (または引用先が消えた) ときは null。消えた引用の区別は XCL-177 (is_quote)。
+  quote: QuotedPost | null;
 };
+
+type ProfileEmbed = { handle: string; display_name: string; avatar_url: string | null };
 
 type PostRow = {
   id: string;
@@ -27,10 +53,21 @@ type PostRow = {
   created_at: string;
   reply_count: number;
   like_count: number;
+  repost_count: number;
   // 自分の行だけを埋め込む (likes(user_id) を user_id で絞る)。無ければ空配列。
   likes?: { user_id: string }[] | null;
-  profiles: { handle: string; display_name: string; avatar_url: string | null } | null;
+  // 自分のリポスト行だけを埋め込む (my_repost.author_id で絞る)。無ければ空配列。
+  my_repost?: { id: string }[] | null;
+  profiles: ProfileEmbed | null;
   post_media?: MediaRow[] | null;
+  quoted?: {
+    id: string;
+    author_id: string;
+    body: string;
+    created_at: string;
+    profiles: ProfileEmbed | null;
+    post_media?: MediaRow[] | null;
+  } | null;
 };
 
 type MediaRow = { storage_key: string; width: number; height: number; sort_order: number };
@@ -41,8 +78,12 @@ function toMedia(rows: MediaRow[] | null | undefined): PostMedia[] {
     .map((m) => ({ storageKey: m.storage_key, width: m.width, height: m.height }));
 }
 
-const COLUMNS =
-  'id, author_id, body, created_at, reply_count, like_count, likes(user_id), profiles!posts_author_id_fkey(handle, display_name, avatar_url), post_media(storage_key, width, height, sort_order)';
+const MEDIA_COLUMNS = 'post_media(storage_key, width, height, sort_order)';
+const AUTHOR_COLUMNS = 'profiles!posts_author_id_fkey(handle, display_name, avatar_url)';
+
+// テーブルを直接読むときの列。my_repost は posts!repost_of (この投稿をリポストした行)、
+// quoted は quote_of (この投稿の引用先) の埋め込み。likes と my_repost は自分の行だけに絞って使う (withMine)。
+const COLUMNS = `id, author_id, body, created_at, reply_count, like_count, repost_count, likes(user_id), my_repost:posts!repost_of(id), ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS}, quoted:quote_of(id, author_id, body, created_at, ${AUTHOR_COLUMNS}, ${MEDIA_COLUMNS})`;
 
 // ログインしていないとき、likes の埋め込みを 0 件にするためのダミー (どの user_id にも一致しない)。
 const NO_USER = '00000000-0000-0000-0000-000000000000';
@@ -50,12 +91,18 @@ const NO_USER = '00000000-0000-0000-0000-000000000000';
 // 1 ページの件数。
 export const TIMELINE_PAGE_SIZE = 20;
 
-// 続きを読む位置。直前のページの最後の投稿の (createdAt, id)。
+// 続きを読む位置。直前のページの最後のエントリの (entryCreatedAt, entryId)。
 export type TimelineCursor = { createdAt: string; id: string };
 
 export type TimelinePage = { posts: Post[]; nextCursor: TimelineCursor | null };
 
-type TimelineRow = {
+// get_timeline・get_user_posts・search_posts の 1 行 (エントリ、設計メモ 5.1)。
+export type EntryRow = {
+  entry_id: string;
+  entry_created_at: string;
+  reposted_by_id: string | null;
+  reposted_by_handle: string | null;
+  reposted_by_display_name: string | null;
   id: string;
   author_id: string;
   body: string;
@@ -66,45 +113,126 @@ type TimelineRow = {
   reply_count: number;
   like_count: number;
   liked_by_me: boolean;
+  repost_count: number;
+  reposted_by_me: boolean;
+  quote_of: string | null;
+  quoted_author_id: string | null;
+  quoted_handle: string | null;
+  quoted_display_name: string | null;
+  quoted_avatar_url: string | null;
+  quoted_body: string | null;
+  quoted_created_at: string | null;
 };
 
+function toAuthor(profile: ProfileEmbed | null | undefined): PostAuthor {
+  return {
+    handle: profile?.handle ?? '',
+    displayName: profile?.display_name ?? '',
+    avatarUrl: profile?.avatar_url ?? null,
+  };
+}
+
 function toPost(row: PostRow): Post {
+  const q = row.quoted;
   return {
     id: row.id,
+    // テーブルを直接読む経路では、エントリは投稿そのもの。
+    entryId: row.id,
+    entryCreatedAt: row.created_at,
+    repostedBy: null,
     authorId: row.author_id,
     body: row.body,
     createdAt: row.created_at,
     replyCount: row.reply_count,
     likeCount: row.like_count,
     likedByMe: (row.likes?.length ?? 0) > 0,
-    author: {
-      handle: row.profiles?.handle ?? '',
-      displayName: row.profiles?.display_name ?? '',
-      avatarUrl: row.profiles?.avatar_url ?? null,
-    },
+    repostCount: row.repost_count ?? 0,
+    repostedByMe: (row.my_repost?.length ?? 0) > 0,
+    author: toAuthor(row.profiles),
     media: toMedia(row.post_media),
+    quote: q
+      ? {
+          id: q.id,
+          authorId: q.author_id,
+          body: q.body,
+          createdAt: q.created_at,
+          author: toAuthor(q.profiles),
+          media: toMedia(q.post_media),
+        }
+      : null,
   };
 }
 
-// RPC の結果には画像が含まれないので、post_media をまとめて 1 回で読んで付ける。
+// RPC のエントリの行を Post にする。画像は後から attachMedia で付ける。
+export function entryToPost(row: EntryRow): Post {
+  return {
+    id: row.id,
+    entryId: row.entry_id,
+    entryCreatedAt: row.entry_created_at,
+    repostedBy: row.reposted_by_id
+      ? {
+          id: row.reposted_by_id,
+          handle: row.reposted_by_handle ?? '',
+          displayName: row.reposted_by_display_name ?? '',
+        }
+      : null,
+    authorId: row.author_id,
+    body: row.body,
+    createdAt: row.created_at,
+    replyCount: row.reply_count,
+    likeCount: row.like_count,
+    likedByMe: row.liked_by_me,
+    repostCount: row.repost_count,
+    repostedByMe: row.reposted_by_me,
+    author: { handle: row.handle, displayName: row.display_name, avatarUrl: row.avatar_url },
+    media: [],
+    // 引用先が消えると quote_of が null になり、quoted_* も null になる。
+    quote:
+      row.quote_of && row.quoted_author_id
+        ? {
+            id: row.quote_of,
+            authorId: row.quoted_author_id,
+            body: row.quoted_body ?? '',
+            createdAt: row.quoted_created_at ?? '',
+            author: {
+              handle: row.quoted_handle ?? '',
+              displayName: row.quoted_display_name ?? '',
+              avatarUrl: row.quoted_avatar_url ?? null,
+            },
+            media: [],
+          }
+        : null,
+  };
+}
+
+// RPC の結果には画像が含まれないので、post_media をまとめて 1 回で読んで付ける (引用先の分も)。
 export async function attachMedia(posts: Post[]): Promise<void> {
   if (posts.length === 0) return;
+  const ids = [...new Set(posts.flatMap((p) => (p.quote ? [p.id, p.quote.id] : [p.id])))];
   const { data, error } = await supabase
     .from('post_media')
     .select('post_id, storage_key, width, height, sort_order')
-    .in(
-      'post_id',
-      posts.map((p) => p.id),
-    );
+    .in('post_id', ids);
   if (error) throw new Error(`画像を読み込めませんでした: ${error.message}`);
   const byPost = new Map<string, MediaRow[]>();
   for (const row of (data ?? []) as (MediaRow & { post_id: string })[]) {
     byPost.set(row.post_id, [...(byPost.get(row.post_id) ?? []), row]);
   }
-  for (const post of posts) post.media = toMedia(byPost.get(post.id));
+  for (const post of posts) {
+    post.media = toMedia(byPost.get(post.id));
+    if (post.quote) post.quote.media = toMedia(byPost.get(post.quote.id));
+  }
 }
 
-// タイムライン取得 RPC (get_timeline) で 1 ページ読む。(created_at, id) のカーソルなので、重複も欠落も出ない。
+// エントリの RPC の結果を 1 ページにする。
+export async function toEntryPage(data: unknown, limit: number): Promise<TimelinePage> {
+  const posts = ((data ?? []) as EntryRow[]).map(entryToPost);
+  await attachMedia(posts);
+  return toPage(posts, limit);
+}
+
+// タイムライン取得 RPC (get_timeline) で 1 ページ読む。(entry_created_at, entry_id) のカーソルなので、
+// リポストが混ざっても重複も欠落も出ない。
 export async function fetchTimelinePage(
   cursor: TimelineCursor | null,
   limit = TIMELINE_PAGE_SIZE,
@@ -117,20 +245,7 @@ export async function fetchTimelinePage(
     p_following_only: followingOnly,
   });
   if (error) throw new Error(`タイムラインを読み込めませんでした: ${error.message}`);
-  const rows = (data ?? []) as unknown as TimelineRow[];
-  const posts = rows.map((row): Post => ({
-    id: row.id,
-    authorId: row.author_id,
-    body: row.body,
-    createdAt: row.created_at,
-    replyCount: row.reply_count,
-    likeCount: row.like_count,
-    likedByMe: row.liked_by_me,
-    author: { handle: row.handle, displayName: row.display_name, avatarUrl: row.avatar_url },
-    media: [],
-  }));
-  await attachMedia(posts);
-  return toPage(posts, limit);
+  return toEntryPage(data, limit);
 }
 
 // リプライ一覧・プロフィールの投稿タブの 1 ページの件数。
@@ -144,14 +259,20 @@ function afterCursor(cursor: TimelineCursor, direction: 'asc' | 'desc'): string 
   return `created_at.${op}.${at},and(created_at.eq.${at},id.${op}.${cursor.id})`;
 }
 
-function toPage(posts: Post[], limit: number): TimelinePage {
+// カーソルはエントリの (entryCreatedAt, entryId)。リポストのエントリでは、表示する投稿の
+// (createdAt, id) と違うので、こちらを使わないとページの境目で重複・欠落が出る。
+export function toPage(posts: Post[], limit: number): TimelinePage {
   const last = posts[posts.length - 1];
   return {
     posts,
     // 件数が満たないなら、もう続きはない。
-    nextCursor: last && posts.length >= limit ? { createdAt: last.createdAt, id: last.id } : null,
+    nextCursor:
+      last && posts.length >= limit ? { createdAt: last.entryCreatedAt, id: last.entryId } : null,
   };
 }
+
+// likes と my_repost の埋め込みは、自分の行だけに絞る (.eq('likes.user_id', me).eq('my_repost.author_id', me))。
+// ログインしていなければ NO_USER で 0 件にする。
 
 // 投稿 1 件を読む。消えている (または見えない) ときは null。
 export async function fetchPost(postId: string, userId?: string): Promise<Post | null> {
@@ -160,6 +281,7 @@ export async function fetchPost(postId: string, userId?: string): Promise<Post |
     .select(COLUMNS)
     .eq('id', postId)
     .eq('likes.user_id', userId ?? NO_USER)
+    .eq('my_repost.author_id', userId ?? NO_USER)
     .maybeSingle();
   if (error) throw new Error(`投稿を読み込めませんでした: ${error.message}`);
   return data ? toPost(data as unknown as PostRow) : null;
@@ -176,7 +298,8 @@ export async function fetchRepliesPage(
     .from('posts')
     .select(COLUMNS)
     .eq('reply_to', postId)
-    .eq('likes.user_id', userId ?? NO_USER);
+    .eq('likes.user_id', userId ?? NO_USER)
+    .eq('my_repost.author_id', userId ?? NO_USER);
   if (cursor) query = query.or(afterCursor(cursor, 'asc'));
   const { data, error } = await query
     .order('created_at', { ascending: true })
@@ -293,27 +416,20 @@ export async function unfollowUser(userId: string, targetId: string): Promise<vo
   if (error) throw new Error(`フォローを解除できませんでした: ${error.message}`);
 }
 
-// ある人の投稿 (リプライを除く) を新しい順に 1 ページ読む。
+// ある人の投稿とリポスト (リプライを除く) を新しい順に 1 ページ読む (RPC get_user_posts)。
 export async function fetchUserPostsPage(
   authorId: string,
   cursor: TimelineCursor | null,
-  userId?: string,
   limit = USER_POSTS_PAGE_SIZE,
 ): Promise<TimelinePage> {
-  let query = supabase
-    .from('posts')
-    .select(COLUMNS)
-    .eq('author_id', authorId)
-    .is('reply_to', null)
-    .is('repost_of', null)
-    .eq('likes.user_id', userId ?? NO_USER);
-  if (cursor) query = query.or(afterCursor(cursor, 'desc'));
-  const { data, error } = await query
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(limit);
+  const { data, error } = await supabase.rpc('get_user_posts', {
+    p_author_id: authorId,
+    p_before_created_at: cursor?.createdAt,
+    p_before_id: cursor?.id,
+    p_limit: limit,
+  });
   if (error) throw new Error(`投稿を読み込めませんでした: ${error.message}`);
-  return toPage(((data ?? []) as unknown as PostRow[]).map(toPost), limit);
+  return toEntryPage(data, limit);
 }
 
 // ブックマーク一覧の 1 ページの件数。
@@ -382,7 +498,8 @@ export async function fetchBookmarkedPosts(
     .from('posts')
     .select(COLUMNS)
     .in('id', ids)
-    .eq('likes.user_id', userId);
+    .eq('likes.user_id', userId)
+    .eq('my_repost.author_id', userId);
   if (error) throw new Error(`投稿を読み込めませんでした: ${error.message}`);
   const byId = new Map(((data ?? []) as unknown as PostRow[]).map((row) => [row.id, toPost(row)]));
   // 投稿が消えている (連鎖削除の途中など) 分は飛ばし、ブックマークした順に並べ直す。

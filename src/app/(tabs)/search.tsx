@@ -106,7 +106,7 @@ export default function SearchScreen() {
         <FlashList
           testID="search-posts"
           data={query.length > 0 ? postList : []}
-          keyExtractor={(post) => post.id}
+          keyExtractor={(post) => post.entryId}
           renderItem={({ item }) => (
             <PostCard
               post={item}

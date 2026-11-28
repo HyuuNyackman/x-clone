@@ -11,6 +11,8 @@ import {
   fetchUserPostsPage,
   fetchTimelinePage,
   likePost,
+  toPage,
+  type Post,
   removeBookmark,
   unfollowUser,
   unlikePost,
@@ -33,8 +35,11 @@ const row = {
   created_at: '2026-11-24T00:00:00Z',
   reply_count: 0,
   like_count: 0,
+  repost_count: 0,
   likes: [],
+  my_repost: [],
   profiles: { handle: 'alice', display_name: 'Alice', avatar_url: null },
+  quoted: null,
 };
 
 function chain(result: unknown) {
@@ -64,10 +69,18 @@ function mediaRows(rows: unknown[]) {
   return node;
 }
 
+// RPC のエントリの行 (普通の投稿: entry は投稿そのもの)。
 const rpcRow = (n: number) => ({
+  entry_id: `p${n}`,
+  entry_created_at: `2026-11-24T00:00:0${n}Z`,
+  reposted_by_id: null,
+  reposted_by_handle: null,
+  reposted_by_display_name: null,
   id: `p${n}`,
   author_id: 'u1',
   body: `body ${n}`,
+  reply_to: null,
+  quote_of: null,
   created_at: `2026-11-24T00:00:0${n}Z`,
   handle: 'alice',
   display_name: 'Alice',
@@ -75,7 +88,34 @@ const rpcRow = (n: number) => ({
   reply_count: 3,
   like_count: 5,
   liked_by_me: true,
+  repost_count: 0,
+  reposted_by_me: false,
+  quoted_author_id: null,
+  quoted_handle: null,
+  quoted_display_name: null,
+  quoted_avatar_url: null,
+  quoted_body: null,
+  quoted_created_at: null,
 });
+
+// bob (u2) が p1 を、元の投稿より後の時刻にリポストしたエントリ。p1 は q1 を引用している。
+const repostRow = {
+  ...rpcRow(1),
+  entry_id: 'r1',
+  entry_created_at: '2026-11-24T00:00:09Z',
+  reposted_by_id: 'u2',
+  reposted_by_handle: 'bob',
+  reposted_by_display_name: 'Bob',
+  repost_count: 2,
+  reposted_by_me: true,
+  quote_of: 'q1',
+  quoted_author_id: 'u3',
+  quoted_handle: 'carol',
+  quoted_display_name: 'Carol',
+  quoted_avatar_url: 'u3/a.jpg',
+  quoted_body: '引用先',
+  quoted_created_at: '2026-11-23T00:00:00Z',
+};
 
 describe('fetchTimelinePage', () => {
   it('RPC をカーソル付きで呼び、アプリ用の形に変換する', async () => {
@@ -93,21 +133,69 @@ describe('fetchTimelinePage', () => {
     });
     expect(page.posts[0]).toEqual({
       id: 'p2',
+      entryId: 'p2',
+      entryCreatedAt: '2026-11-24T00:00:02Z',
+      repostedBy: null,
       authorId: 'u1',
       body: 'body 2',
       createdAt: '2026-11-24T00:00:02Z',
       replyCount: 3,
       likeCount: 5,
       likedByMe: true,
+      repostCount: 0,
+      repostedByMe: false,
       author: { handle: 'alice', displayName: 'Alice', avatarUrl: null },
       // 表示順 (sort_order) に並ぶ
       media: [
         { storageKey: 'u1/a.jpg', width: 30, height: 40 },
         { storageKey: 'u1/b.jpg', width: 10, height: 20 },
       ],
+      quote: null,
     });
     // 件数が limit に満たないので、続きはない
     expect(page.nextCursor).toBeNull();
+  });
+
+  it('リポストのエントリは、表示する投稿を元の投稿にし、見出しと引用先を付ける', async () => {
+    rpc.mockResolvedValue({ data: [repostRow], error: null } as never);
+    const media = mediaRows([
+      { post_id: 'q1', storage_key: 'u3/q.jpg', width: 1, height: 2, sort_order: 0 },
+    ]);
+    const page = await fetchTimelinePage(null, 20, true);
+    // 引用先の画像も同じ 1 回で読む。
+    expect(media.in).toHaveBeenCalledWith('post_id', ['p1', 'q1']);
+    expect(page.posts[0]).toEqual({
+      id: 'p1',
+      entryId: 'r1',
+      entryCreatedAt: '2026-11-24T00:00:09Z',
+      repostedBy: { id: 'u2', handle: 'bob', displayName: 'Bob' },
+      authorId: 'u1',
+      body: 'body 1',
+      createdAt: '2026-11-24T00:00:01Z',
+      replyCount: 3,
+      likeCount: 5,
+      likedByMe: true,
+      repostCount: 2,
+      repostedByMe: true,
+      author: { handle: 'alice', displayName: 'Alice', avatarUrl: null },
+      media: [],
+      quote: {
+        id: 'q1',
+        authorId: 'u3',
+        body: '引用先',
+        createdAt: '2026-11-23T00:00:00Z',
+        author: { handle: 'carol', displayName: 'Carol', avatarUrl: 'u3/a.jpg' },
+        media: [{ storageKey: 'u3/q.jpg', width: 1, height: 2 }],
+      },
+    });
+  });
+
+  it('limit 件そろったら、最後のエントリの (entry_created_at, entry_id) を次のカーソルにする', async () => {
+    rpc.mockResolvedValue({ data: [rpcRow(2), repostRow], error: null } as never);
+    mediaRows([]);
+    const page = await fetchTimelinePage(null, 2, true);
+    // 表示する投稿 (p1, 00:00:01) ではなく、リポストのエントリ (r1, 00:00:09)。
+    expect(page.nextCursor).toEqual({ createdAt: '2026-11-24T00:00:09Z', id: 'r1' });
   });
 
   it('limit 件そろったら、最後の投稿を次のカーソルにする', async () => {
@@ -215,6 +303,46 @@ describe('fetchPost', () => {
     expect(post?.replyCount).toBe(2);
   });
 
+  it('エントリは投稿そのもの。自分のリポスト・いいねと引用先を、自分の行だけに絞って読む', async () => {
+    const data = {
+      ...row,
+      repost_count: 4,
+      likes: [{ user_id: 'me' }],
+      my_repost: [{ id: 'r9' }],
+      quoted: {
+        id: 'q1',
+        author_id: 'u3',
+        body: '引用先',
+        created_at: '2026-11-23T00:00:00Z',
+        profiles: { handle: 'carol', display_name: 'Carol', avatar_url: null },
+        post_media: [{ storage_key: 'u3/q.jpg', width: 1, height: 2, sort_order: 0 }],
+      },
+    };
+    const node = chain({ data, error: null });
+    node.maybeSingle = jest.fn().mockResolvedValue({ data, error: null });
+    node.eq = jest.fn(() => node);
+    const post = await fetchPost('p1', 'me');
+    expect(node.eq).toHaveBeenCalledWith('likes.user_id', 'me');
+    expect(node.eq).toHaveBeenCalledWith('my_repost.author_id', 'me');
+    expect(post).toMatchObject({
+      id: 'p1',
+      entryId: 'p1',
+      entryCreatedAt: row.created_at,
+      repostedBy: null,
+      repostCount: 4,
+      repostedByMe: true,
+      likedByMe: true,
+      quote: {
+        id: 'q1',
+        authorId: 'u3',
+        body: '引用先',
+        createdAt: '2026-11-23T00:00:00Z',
+        author: { handle: 'carol', displayName: 'Carol', avatarUrl: null },
+        media: [{ storageKey: 'u3/q.jpg', width: 1, height: 2 }],
+      },
+    });
+  });
+
   it('無ければ null', async () => {
     const node = chain({ data: null, error: null });
     node.maybeSingle = jest.fn().mockResolvedValue({ data: null, error: null });
@@ -261,30 +389,66 @@ describe('fetchRepliesPage', () => {
 });
 
 describe('fetchUserPostsPage', () => {
-  it('投稿者で絞り、リプライを除いて新しい順に読む', async () => {
-    const node = chain({ data: [row], error: null });
-    node.eq = jest.fn(() => node);
-    const page = await fetchUserPostsPage('u1', null);
-    expect(node.eq).toHaveBeenCalledWith('author_id', 'u1');
-    expect(node.is).toHaveBeenCalledWith('reply_to', null);
-    expect(node.order).toHaveBeenCalledWith('created_at', { ascending: false });
-    expect(page.nextCursor).toBeNull();
+  it('get_user_posts をカーソル付きで呼び、エントリを変換する', async () => {
+    rpc.mockResolvedValue({ data: [repostRow], error: null } as never);
+    mediaRows([]);
+    const page = await fetchUserPostsPage('u2', { createdAt: 'c', id: 'i' }, 1);
+    expect(rpc).toHaveBeenCalledWith('get_user_posts', {
+      p_author_id: 'u2',
+      p_before_created_at: 'c',
+      p_before_id: 'i',
+      p_limit: 1,
+    });
+    expect(page.posts[0]).toMatchObject({ id: 'p1', entryId: 'r1', repostedBy: { id: 'u2' } });
+    expect(page.nextCursor).toEqual({ createdAt: '2026-11-24T00:00:09Z', id: 'r1' });
   });
 
-  it('カーソルより前だけを読み、limit 件そろったら次のカーソルを返す', async () => {
-    const node = chain({ data: [row], error: null });
-    node.eq = jest.fn(() => node);
-    const page = await fetchUserPostsPage('u1', { createdAt: 'c', id: 'i' }, undefined, 1);
-    expect(node.or).toHaveBeenCalledWith('created_at.lt."c",and(created_at.eq."c",id.lt.i)');
-    expect(page.nextCursor).toEqual({ createdAt: row.created_at, id: 'p1' });
+  it('件数が limit に満たなければ、続きはない', async () => {
+    rpc.mockResolvedValue({ data: [], error: null } as never);
+    const page = await fetchUserPostsPage('u1', null);
+    expect(rpc).toHaveBeenCalledWith('get_user_posts', {
+      p_author_id: 'u1',
+      p_before_created_at: undefined,
+      p_before_id: undefined,
+      p_limit: 20,
+    });
+    expect(page).toEqual({ posts: [], nextCursor: null });
   });
 
   it('失敗すると Error になる', async () => {
-    const node = chain({ data: null, error: { message: 'boom' } });
-    node.eq = jest.fn(() => node);
+    rpc.mockResolvedValue({ data: null, error: { message: 'boom' } } as never);
     await expect(fetchUserPostsPage('u1', null)).rejects.toThrow(
       '投稿を読み込めませんでした: boom',
     );
+  });
+});
+
+describe('toPage', () => {
+  const entry = (entryId: string, entryCreatedAt: string, id = 'p1'): Post => ({
+    id,
+    entryId,
+    entryCreatedAt,
+    repostedBy: null,
+    authorId: 'u1',
+    body: '',
+    createdAt: '2026-11-24T00:00:00Z',
+    replyCount: 0,
+    likeCount: 0,
+    likedByMe: false,
+    repostCount: 0,
+    repostedByMe: false,
+    author: { handle: '', displayName: '', avatarUrl: null },
+    media: [],
+    quote: null,
+  });
+
+  it('カーソルは最後のエントリの entryCreatedAt と entryId', () => {
+    const page = toPage([entry('a', 't2'), entry('r1', 't1')], 2);
+    expect(page.nextCursor).toEqual({ createdAt: 't1', id: 'r1' });
+  });
+
+  it('件数が limit に満たなければ null', () => {
+    expect(toPage([entry('a', 't2')], 2).nextCursor).toBeNull();
   });
 });
 
@@ -423,9 +587,10 @@ describe('fetchBookmarkedPosts', () => {
     const markNode: Record<string, jest.Mock> = {};
     for (const name of ['select', 'eq', 'or', 'order']) markNode[name] = jest.fn(() => markNode);
     markNode.limit = jest.fn().mockResolvedValue(marks);
+    // posts は .eq('likes.user_id').eq('my_repost.author_id') の後に await される。
     const postNode: Record<string, jest.Mock> = {};
-    for (const name of ['select', 'in']) postNode[name] = jest.fn(() => postNode);
-    postNode.eq = jest.fn().mockResolvedValue(posts);
+    for (const name of ['select', 'in', 'eq']) postNode[name] = jest.fn(() => postNode);
+    postNode.then = jest.fn((resolve, reject) => Promise.resolve(posts).then(resolve, reject));
     from.mockImplementation(((table: string) =>
       table === 'bookmarks' ? markNode : postNode) as never);
     return { markNode, postNode };

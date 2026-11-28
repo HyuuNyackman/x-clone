@@ -51,19 +51,51 @@ export function useTimeline(tab: TimelineTab = 'recommended') {
   });
 }
 
-// 全ページの投稿を 1 本にする。同じ id は 1 回だけ出す。ブックマーク一覧のページにも使う。
+// 全ページのエントリを 1 本にする。同じ entryId は 1 回だけ出す。ブックマーク一覧のページにも使う。
+// 同じ投稿でも、元の投稿とリポストは別のエントリなので両方出す (設計メモ 9.3)。
 export function flattenTimeline(data: { pages: { posts: Post[] }[] } | undefined): Post[] {
   const seen = new Set<string>();
   const posts: Post[] = [];
   for (const page of data?.pages ?? []) {
     for (const post of page.posts) {
-      if (!seen.has(post.id)) {
-        seen.add(post.id);
+      if (!seen.has(post.entryId)) {
+        seen.add(post.entryId);
         posts.push(post);
       }
     }
   }
   return posts;
+}
+
+// 送信中に一覧へ出す仮の投稿。エントリは投稿そのもの。
+function optimisticPost(
+  userId: string,
+  body: string,
+  profile: { handle: string; displayName: string; avatarUrl: string | null } | null | undefined,
+): Post {
+  const id = `optimistic-${Date.now()}`;
+  const now = new Date().toISOString();
+  return {
+    id,
+    entryId: id,
+    entryCreatedAt: now,
+    repostedBy: null,
+    authorId: userId,
+    body,
+    createdAt: now,
+    replyCount: 0,
+    likeCount: 0,
+    likedByMe: false,
+    repostCount: 0,
+    repostedByMe: false,
+    author: {
+      handle: profile?.handle ?? '',
+      displayName: profile?.displayName ?? '',
+      avatarUrl: profile?.avatarUrl ?? null,
+    },
+    media: [],
+    quote: null,
+  };
 }
 
 function mapFirstPage(data: TimelineData | undefined, fn: (posts: Post[]) => Post[]) {
@@ -89,21 +121,7 @@ export function useCreatePost() {
       await queryClient.cancelQueries({ queryKey: timelineKey });
       const previous = queryClient.getQueryData<TimelineData>(timelineKey);
       if (userId) {
-        const optimistic: Post = {
-          id: `optimistic-${Date.now()}`,
-          authorId: userId,
-          body,
-          createdAt: new Date().toISOString(),
-          replyCount: 0,
-          likeCount: 0,
-          likedByMe: false,
-          author: {
-            handle: profile?.handle ?? '',
-            displayName: profile?.displayName ?? '',
-            avatarUrl: profile?.avatarUrl ?? null,
-          },
-          media: [],
-        };
+        const optimistic = optimisticPost(userId, body, profile);
         queryClient.setQueryData<TimelineData>(timelineKey, (old) =>
           mapFirstPage(old, (posts) => [optimistic, ...posts]),
         );
@@ -207,21 +225,7 @@ export function useReplyToPost(postId: string) {
       const previousReplies = queryClient.getQueryData<TimelineData>(repliesKey(postId));
       const previousPost = queryClient.getQueryData<Post | null>(postKey(postId));
       if (userId) {
-        const optimistic: Post = {
-          id: `optimistic-${Date.now()}`,
-          authorId: userId,
-          body,
-          createdAt: new Date().toISOString(),
-          replyCount: 0,
-          likeCount: 0,
-          likedByMe: false,
-          author: {
-            handle: profile?.handle ?? '',
-            displayName: profile?.displayName ?? '',
-            avatarUrl: profile?.avatarUrl ?? null,
-          },
-          media: [],
-        };
+        const optimistic = optimisticPost(userId, body, profile);
         // 末尾まで読み込み済みのときだけ、最後のページに足す (途中までなら、続きを読んだときに出る)。
         queryClient.setQueryData<TimelineData>(repliesKey(postId), (old) => {
           if (!old || old.pages.length === 0) return old;
@@ -254,12 +258,12 @@ export function useReplyToPost(postId: string) {
 
 export const userPostsKey = (authorId: string | undefined) => ['posts', 'user', authorId] as const;
 
-// ある人の投稿一覧 (プロフィール画面用)。
+// ある人の投稿とリポストの一覧 (プロフィール画面用、RPC get_user_posts)。
+// いいね済み・リポスト済みは RPC が auth.uid() で決めるので、userId は渡さない。
 export function useUserPosts(authorId: string | undefined) {
-  const userId = useAuthStore((state) => state.session?.user.id);
   return useInfiniteQuery({
     queryKey: userPostsKey(authorId),
-    queryFn: ({ pageParam }) => fetchUserPostsPage(authorId as string, pageParam, userId),
+    queryFn: ({ pageParam }) => fetchUserPostsPage(authorId as string, pageParam),
     initialPageParam: null as TimelineCursor | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled: Boolean(authorId),
@@ -369,17 +373,19 @@ export function applyFollow(ids: string[], targetId: string, follow: boolean): s
   return follow ? [...without, targetId] : without;
 }
 
-// タイムラインから、ある投稿者の投稿を外す。
+// タイムラインから、ある人のエントリ (その人の投稿と、その人のリポスト) を外す。
+// 「フォロー中」に並ぶのは、フォローしている人のエントリなので、その人のリポストも外す。
 export function removeAuthorPosts<T extends { pages: TimelinePage[] }>(
   data: T | undefined,
   authorId: string,
 ): T | undefined {
   if (!data) return data;
+  const entryAuthor = (post: Post) => post.repostedBy?.id ?? post.authorId;
   return {
     ...data,
     pages: data.pages.map((page) => ({
       ...page,
-      posts: page.posts.filter((post) => post.authorId !== authorId),
+      posts: page.posts.filter((post) => entryAuthor(post) !== authorId),
     })),
   };
 }

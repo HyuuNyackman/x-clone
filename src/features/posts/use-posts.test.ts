@@ -13,16 +13,28 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 const post = (id: string): Post => ({
   id,
+  entryId: id,
+  entryCreatedAt: '2026-11-24T00:00:00Z',
+  repostedBy: null,
   authorId: 'u1',
   body: id,
   createdAt: '2026-11-24T00:00:00Z',
   replyCount: 0,
   likeCount: 0,
   likedByMe: false,
+  repostCount: 0,
+  repostedByMe: false,
   author: { handle: 'a', displayName: 'A', avatarUrl: null },
   media: [],
+  quote: null,
 });
 const page = (...ids: string[]): TimelinePage => ({ posts: ids.map(post), nextCursor: null });
+// 投稿 id を、別の人 (repostedById) がリポストしたエントリ。
+const repostOf = (id: string, entryId: string, repostedById = 'u9'): Post => ({
+  ...post(id),
+  entryId,
+  repostedBy: { id: repostedById, handle: 'r', displayName: 'R' },
+});
 
 describe('flattenTimeline', () => {
   it('データが無ければ空配列', () => {
@@ -32,6 +44,17 @@ describe('flattenTimeline', () => {
   it('ページをつなげ、同じ id は 1 回だけ出す', () => {
     const data = { pages: [page('a', 'b'), page('b', 'c')], pageParams: [null, null] };
     expect(flattenTimeline(data).map((p) => p.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('同じ投稿でも、元の投稿とリポストは別のエントリとして両方出す', () => {
+    const data = {
+      pages: [
+        { posts: [repostOf('a', 'r1'), post('a')], nextCursor: null },
+        { posts: [repostOf('a', 'r1')], nextCursor: null },
+      ],
+      pageParams: [null, null],
+    };
+    expect(flattenTimeline(data).map((p) => p.entryId)).toEqual(['r1', 'a']);
   });
 });
 
@@ -80,6 +103,24 @@ describe('removeAuthorPosts / authorIdsOf', () => {
     expect(removeAuthorPosts(undefined, 'u1')).toBeUndefined();
   });
 
+  it('その人のリポストも外し、他の人がリポストしたその人の投稿は残す', () => {
+    const data = {
+      pages: [
+        {
+          posts: [
+            repostOf('x', 'r1', 'u2'),
+            by('b', 'u2'),
+            { ...repostOf('c', 'r2', 'u3'), authorId: 'u2' },
+          ],
+          nextCursor: null,
+        },
+      ],
+      pageParams: [null],
+    };
+    const result = removeAuthorPosts(data, 'u2');
+    expect(result?.pages[0].posts.map((x) => x.entryId)).toEqual(['r2']);
+  });
+
   it('投稿者 id を重複なしで返す', () => {
     expect(authorIdsOf([by('a', 'u1'), by('b', 'u2'), by('c', 'u1')])).toEqual(['u1', 'u2']);
   });
@@ -102,6 +143,14 @@ describe('removePost', () => {
     const data = { pages: [page('a', 'b'), page('c', 'b')], pageParams: [null, null] };
     const result = removePost(data, 'b');
     expect(result?.pages.map((p) => p.posts.map((x) => x.id))).toEqual([['a'], ['c']]);
+  });
+
+  it('消した投稿のリポストのエントリも外す (元が消えるとリポストも消える)', () => {
+    const data = {
+      pages: [{ posts: [repostOf('b', 'r1'), post('a')], nextCursor: null }],
+      pageParams: [null],
+    };
+    expect(removePost(data, 'b')?.pages[0].posts.map((x) => x.entryId)).toEqual(['a']);
     expect(removePost(undefined, 'b')).toBeUndefined();
   });
 });

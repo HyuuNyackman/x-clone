@@ -81,7 +81,7 @@ export default function HomeScreen() {
       ) : null}
       <FlashList
         data={posts}
-        keyExtractor={(post) => post.id}
+        keyExtractor={(post) => post.entryId}
         renderItem={({ item }) => (
           <PostCard
             post={item}

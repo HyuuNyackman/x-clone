@@ -10,14 +10,20 @@ const mockConfirm = jest.mocked(confirm);
 
 const post = (over: Partial<Post> = {}): Post => ({
   id: 'p1',
+  entryId: 'p1',
+  entryCreatedAt: '2026-11-25T00:00:00Z',
+  repostedBy: null,
   authorId: 'u1',
   body: '本文',
   createdAt: '2026-11-25T00:00:00Z',
   replyCount: 0,
   likeCount: 3,
   likedByMe: false,
+  repostCount: 0,
+  repostedByMe: false,
   author: { handle: 'alice', displayName: 'Alice', avatarUrl: null },
   media: [],
+  quote: null,
   ...over,
 });
 

@@ -26,7 +26,7 @@ export default function BookmarksScreen() {
       <FlashList
         testID="bookmarks-list"
         data={flattenTimeline(bookmarks.data)}
-        keyExtractor={(post) => post.id}
+        keyExtractor={(post) => post.entryId}
         renderItem={({ item }) => (
           <PostCard
             post={item}
