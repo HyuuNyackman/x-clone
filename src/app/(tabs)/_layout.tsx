@@ -12,6 +12,9 @@ import { useProfile } from '@/features/profile/use-profile';
 import { useAppColorScheme } from '@/features/theme/use-theme-preference';
 import { colorHex } from '@/theme/tokens';
 
+// 描画で例外が出たら、白い画面の代わりにエラーの画面を出す。
+export { ErrorBoundary } from '@/components/error-screen';
+
 // 選択中は塗りつぶし、それ以外は線だけのアイコンにする。
 function tabIcon(name: IconName, outline: IconName) {
   function TabIcon({
