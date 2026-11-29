@@ -30,8 +30,9 @@ jobs:
     # check が落ちるコードはレビューしない (利用枠の節約)。
     needs: check
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
-    uses: ./.github/workflows/_claude-review.yml
-    secrets: inherit
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-claude-review.yml@96a0991137d532c35c8221d26798d0c74be5ab5a # v1.4.0
+    secrets:
+      claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     permissions:
       contents: read
       pull-requests: write

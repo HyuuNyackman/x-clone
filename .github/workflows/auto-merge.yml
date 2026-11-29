@@ -13,16 +13,4 @@ permissions:
 
 jobs:
   enable:
-    if: |
-      github.event.pull_request.base.ref == 'develop' &&
-      startsWith(github.event.pull_request.head.ref, 'agent/') &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.draft == false
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Enable auto-merge
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --squash "$PR_URL"
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-auto-merge.yml@96a0991137d532c35c8221d26798d0c74be5ab5a # v1.4.0
