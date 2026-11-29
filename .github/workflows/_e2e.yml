@@ -1,8 +1,6 @@
 name: E2E
 
-# PR ごとに、ローカルの Supabase に対して、Web 版を Playwright で操作する。
-# 本番の Supabase には繋がない。接続先は start-supabase が渡すローカルの値だけを使い、vars.* は参照しない。
-# 接続先のガードは、ビルドと同じ job に置く (検査した値とテストが使う値がずれないようにするため)。
+# ローカルの Supabase に繋いだ Web 版を、Playwright で操作する。本番の値 (vars.*) は使わない。
 
 on:
   workflow_call:
@@ -20,7 +18,6 @@ jobs:
       - uses: ./.github/actions/start-supabase
       - name: 接続先がローカルか確認する (ビルド前)
         run: node scripts/e2e/check-local-target.mjs env
-      # EXPO_PUBLIC_* は、start-supabase が書いたローカルの値が使われる。
       - run: pnpm build:web
       - name: ビルド成果物にホスティング版の Supabase が無いか確認する
         run: node scripts/e2e/check-local-target.mjs dist
