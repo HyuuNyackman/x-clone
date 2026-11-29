@@ -13,6 +13,18 @@ X (旧 Twitter) のクローン。Expo (React Native) で、iOS・Android・Web 
 - 検索: 投稿とユーザー
 - ライト / ダークのテーマ
 
+## 画面
+
+ローカルのデモ用データで撮ったスクリーンショット (スマホの幅の Web 版)。撮り方は[下](#スクリーンショットとデモ動画)。
+
+| ホーム                                                            | 投稿の詳細                                                                   | 通知                                                                     | プロフィール                                                               |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| <img src="docs/images/home-light.png" width="200" alt="ホーム" /> | <img src="docs/images/post-detail-light.png" width="200" alt="投稿の詳細" /> | <img src="docs/images/notifications-light.png" width="200" alt="通知" /> | <img src="docs/images/profile-light.png" width="200" alt="プロフィール" /> |
+
+ダークテーマ:
+
+<img src="docs/images/home-dark.png" width="200" alt="ホーム (ダーク)" /> <img src="docs/images/profile-dark.png" width="200" alt="プロフィール (ダーク)" />
+
 ## 技術構成
 
 | 領域             | 使うもの                                                          |
@@ -219,3 +231,19 @@ pnpm e2e
 - 失敗したテストの trace を開く: `pnpm exec playwright show-trace test-results/<テスト名>/trace.zip`
 - スクリーンショットと動画は `test-results/` に残る。
 - CI で失敗したときは、Actions の成果物 `playwright-report` を取り、同じコマンドで開く。
+
+## スクリーンショットとデモ動画
+
+架空のユーザーと投稿 (`supabase/demo/seed.sql`) を、ローカルの Supabase に入れて撮る。本番の Supabase には入れない。
+
+```bash
+supabase start -x studio,functions,realtime,storage,analytics,pooler,mail
+supabase db reset                 # 空の状態から始める
+./scripts/demo/seed.sh            # デモ用のデータを入れる (demo@example.com / demo-password-123)
+
+# E2E と同じ手順で、ローカルを向けた Web 版をビルドする (「E2E をローカルで動かす」の 2〜3)
+node scripts/demo/capture.mjs     # docs/images/ に、画面ごとのスクリーンショット (ライト・ダーク)
+node scripts/demo/record.mjs      # docs/videos/demo.webm に、操作の録画
+```
+
+`docs/videos/` の `.webm` は、GitHub の Issue や PR のコメント欄にドラッグ&ドロップすると、そのまま再生できる形で貼れる。リポジトリには入れない。
