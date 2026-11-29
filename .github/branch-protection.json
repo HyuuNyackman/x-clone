@@ -1,0 +1,11 @@
+{
+  "required_checks": [
+    "check / check",
+    "e2e / e2e",
+    "db-test / db-test",
+    "claude-review / claude-review"
+  ],
+  "develop_branch": "develop",
+  "main_branch": "main",
+  "delete_branch_on_merge": false
+}

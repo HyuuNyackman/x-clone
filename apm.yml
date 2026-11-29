@@ -22,9 +22,10 @@ dependencies:
     - cloudflare/skills/skills/wrangler
     - cloudflare/skills/skills/frameworks-on-cloudflare
     - linuxfoundation/crowd.dev/.claude/skills/adr
-    - HyuuNyackman/agent-dev-kit/skills/manager#v1.4.0
-    - HyuuNyackman/agent-dev-kit/skills/commit-rules#v1.4.0
-    - HyuuNyackman/agent-dev-kit/skills/pr-rules#v1.4.0
+    - HyuuNyackman/agent-dev-kit/skills/manager#v1.5.0
+    - HyuuNyackman/agent-dev-kit/skills/commit-rules#v1.5.0
+    - HyuuNyackman/agent-dev-kit/skills/pr-rules#v1.5.0
+    - HyuuNyackman/agent-dev-kit/skills/branch-protection#v1.5.0
   mcp: []
 includes: auto
 scripts: {}
