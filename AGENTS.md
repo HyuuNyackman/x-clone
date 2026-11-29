@@ -43,6 +43,16 @@ Docs: https://docs.expo.dev/eas/index.md
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
 
+## コードのコメント
+
+このリポジトリは公開される。コード・workflow・テスト・設定のコメントは、外の人が読んでも分かり、内部の事情を含まない形で書く。
+
+- ADR や Linear の Issue の番号 (`ADR-0016`、`XCL-12` など) を書かない。理由は、番号ではなく文で書く。経緯は git の履歴と `docs/adr/` で追える。
+- 開発で使うツールやエージェントの運用 (Orca、Manager、ワーカーなど) の名前を書かない。動きとして要るときは「エージェント」と書く。
+- セキュリティの判断は、事実と動きだけを書く (例: 「fork からの PR には Secrets が渡らない」)。誰を警戒しているか、どこが弱いかの説明は、`docs/adr/` に書く。
+- `docs/`、`AGENTS.md`、`CLAUDE.md`、`.claude/`、`.apm/skills/` は対象外 (運用の記録と、エージェントへの指示)。
+- 適用済みの migration は、コメントのためにも変えない。
+
 ## Supabase のテスト
 
 - テーブル・ポリシー・トリガーを追加・変更するときは、`supabase/tests/database/` に pgTAP のテストを一緒に書く。確かめる内容は、構造、GRANT、RLS (本人・他人・未ログイン)、トリガー。例は `profiles.test.sql`。

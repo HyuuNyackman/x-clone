@@ -1,0 +1,92 @@
+name: Claude Review
+
+# Claude のレビュー。結果をマージの必須チェックにする。ci.yml から、check が通った後に呼ぶ。
+# 手順は .apm/skills/ci-code-review (レビューして、しるしつきのまとめのコメントを投稿する)。
+# 判定とレビューの範囲は scripts/ci/review-state.mjs が、コメントのしるしで決める。
+#   - head の SHA のレビューがもうある (再実行): レビューは走らせず、判定だけを行う。
+#   - 前のレビューが指摘なしで、その SHA が head の祖先: その SHA からの差分だけをレビューする。
+#   - それ以外: PR の全体をレビューする。
+
+on:
+  workflow_call:
+
+jobs:
+  claude-review:
+    # 注意: このジョブがスキップされると、必須チェックは成功として扱われる。そのため、スキップするのはドラフトだけにする。
+    # ドラフトは、ready_for_review で ci.yml が動くので、レビューされないまま通ることはない。
+    # レビューしない PR (オーナー以外の操作、fork) は、スキップではなく、下の「Check author」で失敗にする。
+    if: github.event.pull_request.draft == false
+
+    # push のたびに利用枠を使うので、同じ PR の古い実行は、新しい push で中止する。
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write # レビューコメントの投稿に必要
+      issues: read
+      id-token: write
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+    steps:
+      # レビューするのは、オーナー本人の操作で、同じリポジトリのブランチからの PR だけ。fork からの PR には Secrets が渡らない。
+      # それ以外は、通すのではなく失敗にする。人が内容を確認して、管理者の迂回でマージする。
+      - name: Check author
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$ACTOR" != "$OWNER" ] || [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::オーナー以外の操作 ($ACTOR) か fork ($HEAD_REPO) の PR は、Claude がレビューしません。人が内容を確認してマージしてください。"
+            exit 1
+          fi
+
+      # head のコミットそのものをレビューする。前のレビューからの差分を取るため、履歴をすべて取る。
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      # .claude/skills/ は .gitignore 対象のため、コミット済みの自作スキル (.apm/skills/) を復元する
+      - name: Restore project skills
+        run: |
+          mkdir -p .claude/skills
+          cp -r .apm/skills/. .claude/skills/
+
+      - name: Plan review
+        id: plan
+        run: |
+          gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" \
+            | node scripts/ci/review-state.mjs plan "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Run Claude Code Review
+        if: steps.plan.outputs.skip != 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allow_fork_prs: 'false'
+          prompt: '/ci-code-review ${{ github.repository }} ${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }} ${{ steps.plan.outputs.since }}'
+          # モデルと最大ターン数はリポジトリ変数 (Settings > Secrets and variables > Actions > Variables) で変更できる。
+          #   CLAUDE_MODEL     : 使用するモデル ID。未設定なら claude-sonnet-5-5
+          #   CLAUDE_MAX_TURNS : 1回の実行で許可する最大ターン数。未設定なら 30
+          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
+          claude_args: |
+            --model ${{ vars.CLAUDE_MODEL || 'claude-sonnet-5-5' }}
+            --max-turns ${{ vars.CLAUDE_MAX_TURNS || '30' }}
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),mcp__github_inline_comment__create_inline_comment"
+
+      # head の SHA のレビューが「指摘なし」のときだけ通す。コメントがない、または指摘があるときは失敗にする。
+      - name: Judge review result
+        run: |
+          gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" \
+            | node scripts/ci/review-state.mjs judge "$HEAD_SHA"

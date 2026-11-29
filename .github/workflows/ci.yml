@@ -4,6 +4,7 @@ name: CI
 #   _check.yml              lint / typecheck / format
 #   _e2e.yml                ローカル Supabase に対する Playwright の E2E
 #   _db-test.yml            ローカル Supabase に対する pgTAP (RLS・権限・トリガー)
+#   _claude-review.yml      Claude のレビュー (check が通った後。マージの必須チェック)
 #   _cloudflare-deploy.yml  Cloudflare への公開と撤去 (PR の Preview、削除、本番デプロイ)
 #   _supabase-migrate.yml   Supabase へのマイグレーション (PR の dry-run、develop への適用)
 # どのジョブが動くかは _cloudflare-deploy.yml と _supabase-migrate.yml の中で決める。
@@ -12,8 +13,10 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    # closed は Preview の削除のために受ける
-    types: [opened, synchronize, reopened, closed]
+    # closed は Preview の削除のために受ける。
+    # ready_for_review は Claude のレビューのために受ける。ドラフトの間はレビューをスキップし (スキップは成功の扱い)、
+    # ready にしたときにレビューする。これがないと、ドラフトの間のスキップのまま通ってしまう。
+    types: [opened, synchronize, reopened, ready_for_review, closed]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +37,19 @@ jobs:
     # PR を閉じたときは実行しない。supabase/ に変更がないときは、中で何もしない。
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
     uses: ./.github/workflows/_db-test.yml
+
+  claude-review:
+    needs: check
+    # lint・型・単体テストで落ちるコードはレビューしない (利用枠の節約)。check が失敗するとスキップされるが、
+    # check も必須チェックなので、マージは止まる。PR のときだけ動かす (develop・main への push では動かさない)。
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    uses: ./.github/workflows/_claude-review.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      pull-requests: write # レビューコメントの投稿に必要
+      issues: read
+      id-token: write
 
   cloudflare:
     needs: check

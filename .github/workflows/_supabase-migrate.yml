@@ -2,7 +2,7 @@ name: Supabase Migrate
 
 # supabase/migrations のマイグレーションをリモートの Supabase に反映する。どのジョブが動くかは、呼び出し元のイベントで決まる。
 #   dry-run : develop または main 向けの PR の作成・更新 → 適用される予定のマイグレーションを表示するだけで、DB は変えない
-#   push    : main への push、main での手動実行         → リモートに適用する (ADR-0015)
+#   push    : main への push、main での手動実行         → リモートに適用する
 # どちらも supabase/migrations に変更があるときだけ動く (手動実行は常に動く)。
 # develop への push では、リモートに適用しない。develop → main の PR の dry-run で、溜まった全マイグレーションを確認する。
 # 認証情報は GitHub Secrets だけに置く (SUPABASE_ACCESS_TOKEN / SUPABASE_DB_PASSWORD / SUPABASE_PROJECT_REF)。
