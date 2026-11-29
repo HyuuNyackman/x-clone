@@ -29,3 +29,21 @@ export async function setupProfile(page: Page, handle: string, displayName: stri
   await page.getByRole('button', { name: 'はじめる' }).click();
   await expect(page).toHaveURL(/\/home$/);
 }
+
+// ログアウトを押し、出た確認に答える。別のダイアログを誤って受けないよう、文にログアウトを含むものだけ受ける。
+export async function pressSignOut(page: Page, answer: 'accept' | 'dismiss' = 'accept') {
+  let message = '';
+  page.once('dialog', async (dialog) => {
+    message = dialog.message();
+    if (answer === 'accept' && message.includes('ログアウト')) await dialog.accept();
+    else await dialog.dismiss();
+  });
+  await page.getByRole('button', { name: 'ログアウト' }).click();
+  await expect.poll(() => message).toContain('ログアウト');
+}
+
+// 設定のタブを開いて、ログアウトする。
+export async function signOut(page: Page) {
+  await page.getByRole('tab', { name: '設定', exact: true }).click();
+  await pressSignOut(page);
+}

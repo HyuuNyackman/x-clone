@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { PASSWORD, setupProfile, signUpOnly, uniqueEmail, uniqueHandle } from './helpers';
+import {
+  PASSWORD,
+  pressSignOut,
+  setupProfile,
+  signOut,
+  signUpOnly,
+  uniqueEmail,
+  uniqueHandle,
+} from './helpers';
 
 // サインアップして、初回のプロフィール設定まで済ませ、ホームに入る。
 async function signUp(page: Page, email: string) {
@@ -21,23 +29,6 @@ async function expectHomeLoaded(page: Page) {
       .first(),
   ).toBeVisible();
   await expect(page.getByTestId('timeline-error')).toHaveCount(0);
-}
-
-// ログアウトを押し、出た確認に答える。別のダイアログを誤って受けないよう、文にログアウトを含むものだけ受ける。
-async function pressSignOut(page: Page, answer: 'accept' | 'dismiss' = 'accept') {
-  let message = '';
-  page.once('dialog', async (dialog) => {
-    message = dialog.message();
-    if (answer === 'accept' && message.includes('ログアウト')) await dialog.accept();
-    else await dialog.dismiss();
-  });
-  await page.getByRole('button', { name: 'ログアウト' }).click();
-  await expect.poll(() => message).toContain('ログアウト');
-}
-
-async function signOut(page: Page) {
-  await page.getByRole('tab', { name: '設定', exact: true }).click();
-  await pressSignOut(page);
 }
 
 test('未ログインで開くと、ログイン画面に移る', async ({ page }) => {
