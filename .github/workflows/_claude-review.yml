@@ -1,7 +1,7 @@
 name: Claude Review
 
 # Claude のレビュー。結果をマージの必須チェックにする。ci.yml から、check が通った後に呼ぶ。
-# 手順は .apm/skills/ci-code-review (レビューして、しるしつきのまとめのコメントを投稿する)。
+# 手順は .apm/skills/ci-code-review (レビューして、しるしつきのまとめのコメントを投稿する)。develop の版を使う。
 # 判定とレビューの範囲は scripts/ci/review-state.mjs が、コメントのしるしで決める。
 #   - head の SHA のレビューがもうある (再実行): レビューは走らせず、判定だけを行う。
 #   - 前のレビューが指摘なしで、その SHA が head の祖先: その SHA からの差分だけをレビューする。
@@ -57,17 +57,22 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-      # .claude/skills/ は .gitignore 対象のため、コミット済みの自作スキル (.apm/skills/) を復元する
-      - name: Restore project skills
+      # レビューの手順 (skill) と判定のスクリプトは、PR の head ではなく develop から取り出す。
+      # PR の変更で、レビューの手順や判定を変えられないようにするため。develop には、レビューを通ったか、
+      # 人が確認した変更だけが入る。develop → main の PR でも、develop のものを使う。
+      # claude-code-action は、作業ディレクトリの .claude/ を base のブランチの内容に戻すので、skill はユーザーの
+      # ディレクトリ (~/.claude/skills/) に置く。
+      - name: Load review tools from develop
         run: |
-          mkdir -p .claude/skills
-          cp -r .apm/skills/. .claude/skills/
+          mkdir -p "$HOME/.claude/skills/ci-code-review" "$RUNNER_TEMP/review"
+          git show origin/develop:.apm/skills/ci-code-review/SKILL.md > "$HOME/.claude/skills/ci-code-review/SKILL.md"
+          git show origin/develop:scripts/ci/review-state.mjs > "$RUNNER_TEMP/review/review-state.mjs"
 
       - name: Plan review
         id: plan
         run: |
           gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" \
-            | node scripts/ci/review-state.mjs plan "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+            | node "$RUNNER_TEMP/review/review-state.mjs" plan "$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Run Claude Code Review
         if: steps.plan.outputs.skip != 'true'
@@ -83,10 +88,10 @@ jobs:
           claude_args: |
             --model ${{ vars.CLAUDE_MODEL || 'claude-sonnet-5-5' }}
             --max-turns ${{ vars.CLAUDE_MAX_TURNS || '30' }}
-            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),mcp__github_inline_comment__create_inline_comment"
+            --allowedTools "Read,Grep,Glob,Write,Agent,Task,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),mcp__github_inline_comment__create_inline_comment"
 
       # head の SHA のレビューが「指摘なし」のときだけ通す。コメントがない、または指摘があるときは失敗にする。
       - name: Judge review result
         run: |
           gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" \
-            | node scripts/ci/review-state.mjs judge "$HEAD_SHA"
+            | node "$RUNNER_TEMP/review/review-state.mjs" judge "$HEAD_SHA"
