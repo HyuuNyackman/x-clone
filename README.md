@@ -25,6 +25,8 @@ X (旧 Twitter) のクローン。Expo (React Native) で、iOS・Android・Web 
 
 <img src="docs/images/home-dark.png" width="200" alt="ホーム (ダーク)" /> <img src="docs/images/profile-dark.png" width="200" alt="プロフィール (ダーク)" />
 
+[demo.webm](https://github.com/user-attachments/assets/c452e469-bdb6-4919-8702-052c875b47ff)
+
 ## 技術構成
 
 | 領域             | 使うもの                                                          |
