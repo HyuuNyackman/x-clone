@@ -21,6 +21,9 @@ jobs:
       - run: pnpm build:web
       - name: ビルド成果物にホスティング版の Supabase が無いか確認する
         run: node scripts/e2e/check-local-target.mjs dist
+      # ランナーに登録された packages.microsoft.com の apt が 403 を返し、依存の導入ごと落ちることがある。使わないので外す。
+      - name: 使わない apt のリポジトリを外す
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
       - name: 結果を保存する
