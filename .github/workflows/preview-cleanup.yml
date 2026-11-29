@@ -1,0 +1,45 @@
+name: Preview Cleanup
+
+# PR を閉じたときの削除に失敗すると、Preview が残る。Preview には期限切れがなく、一覧を出すコマンドもないので、
+# 最近閉じた PR の Preview を、週に 1 回消し直す。Preview がないときは何もしない。
+
+on:
+  schedule:
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 何日前までに閉じた PR を対象にするか
+        default: '14'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Delete previews of closed PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAYS: ${{ inputs.days || '14' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          since=$(date -u -d "$DAYS days ago" +%Y-%m-%d)
+          prs=$(gh pr list --repo "$GITHUB_REPOSITORY" --state closed --search "closed:>=$since" --limit 500 --json number --jq '.[].number')
+          deleted=0
+          for n in $prs; do
+            if out=$(pnpm exec wrangler preview delete --name "pr-$n" --skip-confirmation 2>&1); then
+              echo "消した: pr-$n"
+              deleted=$((deleted + 1))
+            elif ! echo "$out" | grep -q 'code: 10025'; then
+              echo "$out"
+              exit 1
+            fi
+          done
+          echo "対象の PR: $(echo "$prs" | grep -c . || true) 件、消した Preview: $deleted 件"
