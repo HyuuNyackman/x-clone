@@ -69,6 +69,8 @@
   "packageManager": "pnpm@12.21.0",
   "jest": {
     "preset": "jest-expo",
+    "maxWorkers": 3,
+    "workerIdleMemoryLimit": "1GB",
     "setupFiles": [
       "@shopify/flash-list/jestSetup"
     ],
