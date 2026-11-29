@@ -177,8 +177,8 @@ pnpm deploy:web            # expo export -p web → wrangler deploy
 supabase migration new <名前>   # supabase/migrations/ に SQL の雛形ができる。SQL を書く
 ```
 
-- `develop` 向けの PR: `supabase db push --remote --dry-run` で、適用される予定のマイグレーションを検証する(DB は変えない)
-- `develop` への push: `supabase db push --remote --yes` で、リモートに自動で適用する
+- `develop` 向けと `main` 向けの PR: `supabase db push --remote --dry-run` で、適用される予定のマイグレーションを検証する(DB は変えない)
+- `main` への push: `supabase db push --remote --yes` で、本番に適用する(`develop` への push では適用しない)
 - どちらも、`supabase/migrations/` に変更があるときだけ動く(手動実行は常に動く)
 - SQL は、人間がレビューしてからマージする
 
