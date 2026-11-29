@@ -1,5 +1,125 @@
 # x-clone
 
+X (旧 Twitter) のクローン。Expo (React Native) で、iOS・Android・Web を 1 つのコードで作り、バックエンドは Supabase を使う。
+
+## 機能
+
+- 認証: メールとパスワードでの登録・ログイン、初回のプロフィール設定
+- 投稿: テキストと画像、リプライ、削除。画像は端末側で縮小してアップロードする
+- タイムライン: 「おすすめ」と「フォロー中」。無限スクロールと、プルして更新
+- いいね、ブックマーク、リポスト、引用
+- フォロー、フォロワー・フォロー中の一覧、プロフィールの編集
+- 通知: いいね・リプライ・フォロー。Realtime で届く
+- 検索: 投稿とユーザー
+- ライト / ダークのテーマ
+
+## 技術構成
+
+| 領域             | 使うもの                                                          |
+| ---------------- | ----------------------------------------------------------------- |
+| アプリ           | Expo SDK 58、React Native、React 19、TypeScript                   |
+| ルーティング     | Expo Router (ファイルベース、`src/app/`)                          |
+| スタイル         | NativeWind v4 (Tailwind CSS 3)                                    |
+| サーバー状態     | TanStack Query                                                    |
+| クライアント状態 | Zustand                                                           |
+| フォーム・検証   | React Hook Form、Zod                                              |
+| リスト           | FlashList                                                         |
+| バックエンド     | Supabase (Postgres、Auth、Storage、Realtime)。データは RLS で守る |
+| Web の公開       | Cloudflare Workers (静的アセット)                                 |
+| テスト           | Jest + React Native Testing Library、pgTAP、Playwright            |
+| CI               | GitHub Actions                                                    |
+
+アプリは Supabase の publishable キーだけを持ち、Postgres の RLS と RPC (security invoker) で、見せてよいデータだけを返す。
+判断とその理由は [docs/adr/](docs/adr/README.md) に 1 件ずつ書いてある。
+
+```mermaid
+flowchart LR
+  subgraph Client["アプリ (Expo)"]
+    UI["画面 src/app"] --> Feat["features/* (API・フック)"]
+    Feat --> RQ["TanStack Query"]
+    Feat --> ZS["Zustand (認証・テーマ)"]
+  end
+  Feat -->|supabase-js| SB
+  subgraph SB["Supabase"]
+    Auth["Auth"]
+    PG["Postgres + RLS + RPC"]
+    ST["Storage"]
+    RT["Realtime (通知)"]
+  end
+  Web["Web 版 (dist/)"] --- CF["Cloudflare Workers"]
+```
+
+## ディレクトリ構成
+
+```text
+src/
+  app/          画面 (Expo Router)。ファイルがそのままルートになるので、ルート以外は置かない
+  components/   画面をまたいで使う部品 (Button、Screen、TextField など)
+  features/     機能ごとの API・フック・部品 (auth、posts、profile、search、notifications、media、theme)
+  lib/          Supabase クライアント、QueryClient、共通のフック
+  theme/        デザイントークンとレイアウト
+  __tests__/    画面の単体テスト (部品や API のテストは、コードの隣に *.test.ts(x) で置く)
+supabase/
+  migrations/   スキーマの変更 (SQL)
+  tests/        pgTAP のテスト (構造・GRANT・RLS・トリガー)
+e2e/            Playwright の E2E (ローカルの Supabase に対して動かす)
+public/         Web 版の manifest とアイコン (PWA)
+scripts/        CI とローカルの補助スクリプト
+docs/           ADR (docs/adr/) と、設計メモ
+.github/        CI のワークフロー
+```
+
+## セットアップ
+
+必要なもの: Node.js (バージョンは `.node-version`)、pnpm、Docker (ローカルの Supabase を動かすため)、[Supabase CLI](https://github.com/supabase/cli/releases)。
+
+```bash
+pnpm install
+cp .env.example .env     # 次の「接続先」で値を入れる
+pnpm start               # 開発サーバー。w で Web、i / a でシミュレーター
+```
+
+### 接続先 (Supabase)
+
+どちらかを選ぶ。
+
+**ローカルの Supabase を使う (おすすめ)**
+
+```bash
+supabase start           # 初回は Docker イメージの取得に時間がかかる
+supabase status -o env   # API_URL と PUBLISHABLE_KEY を .env に写す
+```
+
+`.env` の `EXPO_PUBLIC_SUPABASE_URL` に `API_URL`、`EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` に `PUBLISHABLE_KEY` を入れる。`supabase/migrations/` は起動時に適用される。終わったら `supabase stop`。
+
+**自分の Supabase プロジェクトを使う**
+
+ダッシュボードの Project URL と publishable キーを `.env` に入れ、`supabase link --project-ref <ref>` のあと `supabase db push` でスキーマを入れる。
+
+`EXPO_PUBLIC_` で始まる値は、アプリに埋め込まれて公開される。publishable キーだけを入れ、`service_role` キーは入れない。`.env` はコミットしない。
+
+## よく使うコマンド
+
+| コマンド                       | 内容                                            |
+| ------------------------------ | ----------------------------------------------- |
+| `pnpm start`                   | 開発サーバーを起動する                          |
+| `pnpm lint`                    | ESLint                                          |
+| `pnpm typecheck`               | 型の検査                                        |
+| `pnpm test`                    | 単体テスト (Jest)                               |
+| `pnpm format` / `format:check` | Prettier で整える / 検査する                    |
+| `supabase test db`             | pgTAP の DB テスト (ローカルの Supabase が要る) |
+| `pnpm e2e`                     | E2E (手順は[下](#e2e-をローカルで動かす))       |
+| `pnpm build:web`               | Web 版を `dist/` に書き出す                     |
+| `pnpm deploy:web`              | ビルドして Cloudflare に手動でデプロイする      |
+
+変更を出す前に、`lint`、`typecheck`、`test`、`format:check` を通す。テーブル・ポリシー・トリガーを変えたら、`supabase/tests/database/` に pgTAP のテストも書く。
+
+## ブランチと CI
+
+- `develop` が統合のブランチ、`main` が本番。本番への反映は `main` への push だけで行う。
+- PR には、検査 (lint・型・単体テスト・format)、E2E、DB テストが走り、Web 版の Preview が公開される。
+- ワークフローは `.github/workflows/ci.yml` が入口で、中身は `_*.yml` に分けてある。
+
 ## iPhone での確認(Web 版 / PWA)
 
 iPhone 実機では Expo Go を使わず、Cloudflare に公開した Web 版を Safari で開いて確認する。
