@@ -15,7 +15,7 @@ Linear の Issue を起点に、Claude による実装、テスト、PR の作�
 
 - **起動**: Linear の Issue に、ラベル `agent-ready` を付ける。GitHub の Issue に同期されたとき、ラベルを付けたのがリポジトリのオーナーなら、Claude が実装を始める。
 - **CI のゲート**: check (lint・typecheck・format)、E2E、pgTAP、Claude のレビューを必須にする。ユニットテストは、導入後に加える。
-- **レビューのゲート化**: レビューの結果を、PR のチェックにする。判定は、レビューが PR に投稿するコメントで行う。「No issues found」を含むときだけ成功とし、それ以外と、コメントが見つからないときは失敗とする。 (変更 (XCL-168): code-review のプラグインが、前にコメントした PR や小さな変更のレビューを飛ばし、必ず失敗していた。手順を `.apm/skills/ci-code-review` に持ち、まとめのコメントに、レビューしたコミットの SHA と結果のしるし `<!-- claude-review: sha=<SHA> result=clean|issues -->` を必ず書かせる。判定は、head の SHA のしるしで行う (`scripts/ci/review-state.mjs`)。)
+- **レビューのゲート化**: レビューの結果を、PR のチェックにする。判定は、レビューが PR に投稿するコメントで行う。「No issues found」を含むときだけ成功とし、それ以外と、コメントが見つからないときは失敗とする。 (変更 (XCL-168): code-review のプラグインが、前にコメントした PR や小さな変更のレビューを飛ばし、必ず失敗していた。手順を `.apm/skills/ci-code-review` に持ち、まとめのコメントに、レビューしたコミットの SHA と結果のしるし `<!-- claude-review: sha=<SHA> result=clean|issues -->` を必ず書かせる。判定は、head の SHA のしるしで行う (`scripts/ci/review-state.mjs`)。) (変更: 手順と判定は agent-dev-kit に移した。[ADR-0042](0042-use-agent-dev-kit-reusable-workflows.md)。)
 - **再レビュー**: 修正の push のたびに、レビューを実行する (ADR-0003 の「`synchronize` では実行しない」を変更する)。必須チェックは、最新のコミットに対する結果が要るため。 (変更 (XCL-168): レビューは ci.yml の中で check が通った後に動かす。前のレビューが指摘なしなら、そのコミットからの差分だけを見る。指摘があったとき、force-push で前のコミットが祖先でないときは、全体を見直す。同じコミットの再実行では、レビューを走らせず判定だけを行う。)
 - **自動修正**: Claude は PR を作った後、同じ実行の中で、CI の完了を待つ。失敗していれば、ログとレビューの指摘を読んで、同じブランチに修正を push する。上限は 3 回で、超えたら Issue にコメントして、人に渡す。上限は、プロンプトと、最大ターン数 (既定 60)、ジョブのタイムアウト (45 分) で守る。 (変更: 待機と修正は [ADR-0030](0030-claude-fix-on-workflow-run.md) で、別のワークフローに分けた。)
 - **マージ**: 必須チェックがすべて通った `develop` 向けの PR は、自動で squash マージする。必須のレビュー人数は 0 にする (一人運用で、自分の PR は承認できないため)。`main` へは自動でマージせず、人が `develop → main` の PR で確認する。

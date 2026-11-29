@@ -51,3 +51,4 @@ ADR は「その時点で、なぜそう決めたか」の記録なので、判�
 | [0039](0039-repost-as-posts-row-with-partial-unique-index.md)      | リポストは posts の行のまま持ち、部分一意インデックスで二重リポストを防ぐ                                   | accepted   | 2026-11-29 |
 | [0040](0040-timeline-rpc-returns-entries-with-repost-header.md)    | タイムラインの RPC はリポストを「エントリ」として返し、フォロー中とプロフィールにだけ出す                   | accepted   | 2026-11-29 |
 | [0041](0041-detect-deleted-quote-with-is-quote-flag.md)            | 元が消えた引用は、作成時に立てる posts.is_quote で見分ける                                                  | accepted   | 2026-11-29 |
+| [0042](0042-use-agent-dev-kit-reusable-workflows.md)               | Claude のレビューと自動マージは、agent-dev-kit の再利用ワークフローを SHA で固定して呼ぶ                    | accepted   | 2026-11-29 |

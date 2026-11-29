@@ -1,4 +1,4 @@
-<!-- 書き方は pr-rules スキル (.apm/skills/pr-rules/SKILL.md) と同じ。Linear の URL は書かない (連携が自動で付ける)。 -->
+<!-- 書き方は pr-rules スキル (agent-dev-kit) と同じ。Linear の URL は書かない (連携が自動で付ける)。 -->
 
 ## 概要
 

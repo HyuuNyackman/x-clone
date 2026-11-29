@@ -19,7 +19,7 @@ jobs:
         with:
           fetch-depth: 0
       - id: diff
-        uses: ./.github/actions/changed
+        uses: HyuuNyackman/agent-dev-kit/actions/changed@96a0991137d532c35c8221d26798d0c74be5ab5a # v1.4.0
         with:
           paths: supabase .github/actions/start-supabase .github/workflows/_db-test.yml
 
