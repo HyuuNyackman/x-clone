@@ -68,7 +68,9 @@ export function judge({ comments, headSha }) {
       ok: false,
       message:
         `このコミット (${headSha.slice(0, 7)}) のレビューのコメントが見つかりません。` +
-        ' ワークフローを再実行してください。続くときは、ジョブのログで Claude の実行を確かめてください。',
+        ' workflow のファイルを変える PR では、claude-code-action が workflow の検証で動かない (仕様)。' +
+        ' その場合は、人が内容を確認してマージしてください。それ以外のときは、ワークフローを再実行し、' +
+        '続くときはジョブのログで Claude の実行を確かめてください。',
     };
   }
   if (review.result === 'clean') {
