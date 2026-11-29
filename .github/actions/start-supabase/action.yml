@@ -7,7 +7,7 @@ description: >-
 runs:
   using: composite
   steps:
-    - uses: supabase/setup-cli@v1
+    - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
       with:
         # _supabase-migrate.yml の SUPABASE_CLI_VERSION と揃える。native runtime は実験的なので、版を上げるときは動作を確かめる。
         version: 3.3.0

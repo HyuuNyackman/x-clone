@@ -1,0 +1,14 @@
+# アクションはコミット SHA で固定している。新しい版が出たら、SHA と版のコメントを更新する PR を作らせる。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    target-branch: develop
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - '*'
