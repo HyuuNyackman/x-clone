@@ -22,7 +22,7 @@ Linear の Issue を起点に、Claude による実装、テスト、PR の作�
   - 自動マージの対象は、Claude が作る `claude/` ブランチの、`develop` 向けの PR だけ。
   - `develop` の必須チェックは、管理者が迂回できるようにする。ワークフローのファイルを変更する PR は、claude-code-action の仕様で Claude のレビューがスキップされ、チェックが赤くなる。その場合に、オーナーが内容を確認して、マージするための逃げ道。
   - `main` は、管理者にも必須チェックを強制する。承認人数は 0 にして、リリース PR を自分でマージできるようにする。
-  - ブランチ保護の設定は `scripts/ci/apply-branch-protection.sh` に置き、手元で適用する。
+  - ブランチ保護の設定は `scripts/ci/apply-branch-protection.sh` に置き、手元で適用する。 (変更: agent-dev-kit の `branch-protection` スキルに移し、必須チェックの一覧は `.github/branch-protection.json` に置いた。[ADR-0042](0042-use-agent-dev-kit-reusable-workflows.md)。)
 - **E2E の範囲**: Web のみ。ネイティブの E2E (Maestro) は、ネイティブ版を出すときに再検討する (XCL-69)。
 
 ## Alternatives Considered
