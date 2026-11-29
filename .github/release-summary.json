@@ -1,0 +1,23 @@
+{
+  "issueKey": "XCL",
+  "migrations": { "dir": "supabase/migrations", "riskySql": true },
+  "authPaths": [
+    "src/features/auth/",
+    "src/app/(auth)/",
+    "supabase/tests/",
+    "**/*rls*",
+    "**/*polic*"
+  ],
+  "configFiles": ["supabase/config.toml", "wrangler.jsonc", "app.json", "eas.json"],
+  "dependencyFiles": ["package.json", "pnpm-lock.yaml"],
+  "checks": [
+    "統合後の状態を、Preview で確かめた (URL は、この PR のコメントの Preview を参照)",
+    "E2E (`e2e / e2e`) と pgTAP (`db-test / db-test`) のチェックが通っている"
+  ],
+  "sections": [
+    {
+      "title": "確認用アカウント",
+      "body": "Preview は本番の Supabase に繋がる。確認は、確認用のアカウントだけで行い、作ったデータは、確認用だと分かる名前にして、後で手動で消す。"
+    }
+  ]
+}

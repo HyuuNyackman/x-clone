@@ -1,7 +1,6 @@
 name: Release Summary
 
-# develop → main の PR の本文に、確認すべき点の要約を書く。マーカーで囲んだ部分だけを更新する。
-# コメントにしないのは、Preview の URL のコメントが、同じボットの最後のコメントを上書きするため。
+# develop → main の PR の本文に、確認すべき点の要約を書く。x-clone に固有の点は .github/release-summary.json に置く。
 
 on:
   pull_request:
@@ -10,32 +9,10 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
-  summary:
-    if: |
-      github.head_ref == 'develop' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-      - name: Build summary
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/ci/release-summary.mjs "$BASE_SHA" "$HEAD_SHA" > summary.md
-      - name: Update PR body
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          gh pr view "$PR_NUMBER" --json body --jq .body > body.md
-          node scripts/ci/update-summary-section.mjs body.md summary.md > new-body.md
-          gh pr edit "$PR_NUMBER" --body-file new-body.md
+  release-summary:
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-release-summary.yml@99ad25f19b64fd638726428de4020b797fcf4fde # v1.5.0
+    permissions:
+      contents: read
+      pull-requests: write
