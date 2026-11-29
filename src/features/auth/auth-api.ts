@@ -1,3 +1,4 @@
+import { authRedirectUrl } from '@/features/auth/redirect';
 import type { LoginValues, SignupValues } from '@/features/auth/schemas';
 import { supabase } from '@/lib/supabase';
 
@@ -27,11 +28,17 @@ export async function signIn({ email, password }: LoginValues) {
 }
 
 // メール確認が有効なプロジェクトでは session が null で返る。その場合は確認待ちとして扱う。
+// 確認メールのリンクは、Web では今の origin に戻る。ネイティブでは Site URL に戻る (authRedirectUrl を参照)。
 export async function signUp({
   email,
   password,
 }: SignupValues): Promise<{ needsConfirmation: boolean }> {
-  const { data, error } = await supabase.auth.signUp({ email, password });
+  const emailRedirectTo = authRedirectUrl();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    ...(emailRedirectTo ? { options: { emailRedirectTo } } : {}),
+  });
   if (error) throw new Error(toAuthMessage(error));
   return { needsConfirmation: data.session === null };
 }

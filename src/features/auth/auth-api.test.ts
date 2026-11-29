@@ -1,5 +1,10 @@
 import { signIn, signOut, signUp, toAuthMessage } from '@/features/auth/auth-api';
+import { authRedirectUrl } from '@/features/auth/redirect';
 import { supabase } from '@/lib/supabase';
+
+jest.mock('@/features/auth/redirect', () => ({
+  authRedirectUrl: jest.fn(() => undefined),
+}));
 
 jest.mock('@/lib/supabase', () => ({
   supabase: {
@@ -91,6 +96,33 @@ describe('signUp', () => {
       confirmPassword: 'password-123',
     });
     expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@example.com', password: 'password-123' });
+  });
+
+  it('戻り先があれば (Web)、確認メールのリンクの戻り先として渡す', async () => {
+    jest.mocked(authRedirectUrl).mockReturnValueOnce('https://x-clone.example.com/');
+    auth.signUp.mockResolvedValue({ data: { session: null }, error: null } as never);
+    await signUp({
+      email: 'a@example.com',
+      password: 'password-123',
+      confirmPassword: 'password-123',
+    });
+    expect(auth.signUp).toHaveBeenCalledWith({
+      email: 'a@example.com',
+      password: 'password-123',
+      options: { emailRedirectTo: 'https://x-clone.example.com/' },
+    });
+  });
+
+  it('戻り先がなければ (ネイティブ)、options を渡さない', async () => {
+    auth.signUp.mockResolvedValue({ data: { session: null }, error: null } as never);
+    await signUp({
+      email: 'a@example.com',
+      password: 'password-123',
+      confirmPassword: 'password-123',
+    });
+    expect(auth.signUp).toHaveBeenCalledWith(
+      expect.not.objectContaining({ options: expect.anything() }),
+    );
   });
 
   it('登録済みのメールアドレスは、日本語のメッセージの Error になる', async () => {
