@@ -68,8 +68,9 @@ export function judge({ comments, headSha }) {
       ok: false,
       message:
         `このコミット (${headSha.slice(0, 7)}) のレビューのコメントが見つかりません。` +
-        ' AGENTS.md、CLAUDE.md、.claude/ などの機微なパスを変更する PR は、claude-code-action がレビューを実行しません (仕様)。' +
-        ' その場合は、人が内容を確認してマージしてください。それ以外のときは、ワークフローを再実行してください。',
+        ' workflow のファイルを変える PR では、claude-code-action が workflow の検証で動かない (仕様)。' +
+        ' その場合は、人が内容を確認してマージしてください。それ以外のときは、ワークフローを再実行し、' +
+        '続くときはジョブのログで Claude の実行を確かめてください。',
     };
   }
   if (review.result === 'clean') {
