@@ -1,0 +1,19 @@
+name: APM Bump
+
+# agent-dev-kit に新しい版が出たら、apm.yml のスキルの版を上げる PR を作る。
+# GITHUB_TOKEN で作るので、その PR では CI が動かない。PR を開いたら、Actions から CI を手で動かす。
+
+on:
+  schedule:
+    - cron: '23 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  apm-bump:
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-apm-bump.yml@99ad25f19b64fd638726428de4020b797fcf4fde # v1.5.0
+    with:
+      base-branch: develop
