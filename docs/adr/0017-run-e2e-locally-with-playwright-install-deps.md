@@ -33,5 +33,6 @@ E2E は CI で動くが ([ADR-0015](0015-production-deploy-only-from-main.md))�
 
 ### Risks
 
+- CI のランナーに登録された `packages.microsoft.com` の apt が 403 を返し、`playwright install --with-deps` ごと E2E が落ちたことがある。使わないリポジトリなので、依存の導入の前に外す (`_e2e.yml`)。(追記 2026-11-29)
 - Playwright の版を上げると、必要なライブラリが変わることがある。起動に失敗したら、`install-deps` をもう一度実行する。
 - この手順は、実機で通して確かめていない (CI の環境には Docker と sudo が無い)。手順の誤りに気づいたら、README を直す。
