@@ -30,7 +30,7 @@ jobs:
     # check が落ちるコードはレビューしない (利用枠の節約)。
     needs: check
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
-    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-claude-review.yml@96a0991137d532c35c8221d26798d0c74be5ab5a # v1.4.0
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-claude-review.yml@99ad25f19b64fd638726428de4020b797fcf4fde # v1.5.0
     secrets:
       claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     permissions:
@@ -42,7 +42,7 @@ jobs:
   # agent/ ブランチの develop 向けの PR に、自動マージを設定する。必須チェックがすべて通るとマージされる。
   auto-merge:
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
-    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-auto-merge.yml@96a0991137d532c35c8221d26798d0c74be5ab5a # v1.4.0
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-auto-merge.yml@99ad25f19b64fd638726428de4020b797fcf4fde # v1.5.0
     permissions:
       contents: write
       pull-requests: write
