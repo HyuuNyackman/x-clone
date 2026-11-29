@@ -3,7 +3,7 @@ name: Cloudflare Deploy
 # Cloudflare への公開と撤去をまとめる。どのジョブが動くかは、呼び出し元のイベントで決まる。
 #   preview  : develop または main 向けの PR の作成・更新 → Preview を公開してコメントする
 #   cleanup  : develop または main 向けの PR を閉じた    → Preview を削除する
-#   deploy   : main への push、main での手動実行         → 本番にデプロイする (ADR-0015)
+#   deploy   : main への push、main での手動実行         → 本番にデプロイする
 # develop への push では、本番に出さない。develop は統合の場で、本番に出すのは develop → main の PR をマージしたときだけ。
 # fork からの PR は Secrets が渡らないため、preview と cleanup から除外する。
 

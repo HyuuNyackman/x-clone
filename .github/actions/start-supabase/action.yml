@@ -2,7 +2,7 @@ name: Start Supabase
 description: >-
   テスト用のローカル Supabase を、Docker を使わない native runtime で起動する (約 8 秒)。
   接続先を EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY として後続の step に渡す。
-  呼び出す前に actions/checkout が必要。計測結果は XCL-85 を参照。
+  呼び出す前に actions/checkout が必要。
 
 runs:
   using: composite

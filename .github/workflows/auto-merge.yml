@@ -1,6 +1,6 @@
 name: Auto Merge
 
-# エージェントが作った develop 向けの PR に、自動マージを設定する (ADR-0016、ADR-0035)。
+# エージェントが作った develop 向けの PR に、自動マージを設定する。
 # 自動マージは、ブランチ保護の必須チェックがすべて通ったときに、GitHub が squash でマージする。
 # 1 つでも失敗すると、マージされずに止まる。main 向けの PR は対象にしない (本番への反映は人が確認する)。
 # 必須チェックの設定は scripts/ci/apply-branch-protection.sh。
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   enable:
-    # エージェントの PR だけを対象にする。Orca のワーカーのブランチは agent/ で始まる (ADR-0035)。
+    # エージェントの PR だけを対象にする。エージェントのブランチは agent/ で始まる。
     # fork からの PR とドラフトは対象外。
     if: |
       github.event.pull_request.base.ref == 'develop' &&
