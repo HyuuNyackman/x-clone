@@ -15,6 +15,7 @@ Claude のレビュー (`_claude-review.yml`、`.apm/skills/ci-code-review`、`s
 - レビューの手順と判定は、kit の同じコミットから取る (`job.workflow_sha`)。PR の変更で手順と判定を変えられない。これまでの「`develop` から取り出す」はやめる。
 - `commit-rules`・`pr-rules` は、kit から APM で入れる。`.apm/skills/` のコピーは消す。
 - (追記 2026-11-29、kit v1.5.0) リリース PR の要約 (`agent-release-summary.yml`)、ブランチ保護の適用 (`branch-protection` スキル)、スキルの版の更新の PR (`agent-apm-bump.yml`) も kit のものを使う。x-clone に固有の点は、`.github/release-summary.json` と `.github/branch-protection.json` に置く。Dependabot の PR のうち、アクションの参照だけを変えるものは、kit のレビューのワークフローが成功として扱う。
+- (追記 2026-11-29、kit v1.6.0) Cloudflare Workers の Preview・後片付け・本番のデプロイと、Supabase のマイグレーション・DB テスト・ローカルの起動も、kit の技術ごとの部品 (`stacks/`) を使う。マージ後のブランチは、Preview の後片付けの後に kit の `delete-merged-branch` が消す。
 
 ## Alternatives Considered
 
