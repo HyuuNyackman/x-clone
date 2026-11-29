@@ -35,6 +35,7 @@ try {
     const shot = (name) => page.screenshot({ path: path.join(outDir, `${name}-${scheme}.png`) });
 
     await page.goto(`${BASE}/login`);
+    await page.getByLabel('メールアドレス').waitFor();
     await shot('login');
     await page.getByLabel('メールアドレス').fill(EMAIL);
     await page.getByLabel('パスワード').fill(PASSWORD);
