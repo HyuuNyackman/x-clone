@@ -14,6 +14,6 @@ permissions:
 
 jobs:
   apm-bump:
-    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-apm-bump.yml@99ad25f19b64fd638726428de4020b797fcf4fde # v1.5.0
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-apm-bump.yml@a51b954ef12d08472fb52d7d197db1da3b6617d6 # v1.6.0
     with:
       base-branch: develop

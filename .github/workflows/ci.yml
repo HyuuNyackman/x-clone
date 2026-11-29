@@ -22,15 +22,19 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
     uses: ./.github/workflows/_e2e.yml
 
+  # pgTAP (RLS・権限・トリガー) を、ローカルの Supabase で実行する。supabase/ に変更があるときだけ動く。
   db-test:
     if: github.event_name != 'pull_request' || github.event.action != 'closed'
-    uses: ./.github/workflows/_db-test.yml
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/stack-supabase-db-test.yml@a51b954ef12d08472fb52d7d197db1da3b6617d6 # v1.6.0
+    with:
+      supabase-cli-version: 3.3.0 # ローカルの CLI、e2e、supabase のジョブと揃える
+      paths: supabase .github/workflows/ci.yml
 
   claude-review:
     # check が落ちるコードはレビューしない (利用枠の節約)。
     needs: check
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
-    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-claude-review.yml@99ad25f19b64fd638726428de4020b797fcf4fde # v1.5.0
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-claude-review.yml@a51b954ef12d08472fb52d7d197db1da3b6617d6 # v1.6.0
     secrets:
       claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     permissions:
@@ -42,7 +46,7 @@ jobs:
   # agent/ ブランチの develop 向けの PR に、自動マージを設定する。必須チェックがすべて通るとマージされる。
   auto-merge:
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
-    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-auto-merge.yml@99ad25f19b64fd638726428de4020b797fcf4fde # v1.5.0
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-auto-merge.yml@a51b954ef12d08472fb52d7d197db1da3b6617d6 # v1.6.0
     permissions:
       contents: write
       pull-requests: write
@@ -51,8 +55,19 @@ jobs:
   cloudflare:
     needs: check
     if: ${{ !cancelled() && !failure() }}
-    uses: ./.github/workflows/_cloudflare-deploy.yml
-    secrets: inherit
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/stack-cloudflare-workers.yml@a51b954ef12d08472fb52d7d197db1da3b6617d6 # v1.6.0
+    with:
+      install-command: pnpm install --frozen-lockfile
+      build-command: pnpm build:web
+      # ビルドでバンドルに埋め込む、公開してよい値。そのため Secrets ではなく Variables に置く。
+      build-env: |
+        {
+          "EXPO_PUBLIC_SUPABASE_URL": ${{ toJSON(vars.EXPO_PUBLIC_SUPABASE_URL) }},
+          "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": ${{ toJSON(vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) }}
+        }
+    secrets:
+      cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     permissions:
       contents: write # cleanup が、マージした PR のブランチを消すため
       pull-requests: write
@@ -60,5 +75,10 @@ jobs:
   supabase:
     needs: check
     if: ${{ !cancelled() && !failure() }}
-    uses: ./.github/workflows/_supabase-migrate.yml
-    secrets: inherit
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/stack-supabase-migrate.yml@a51b954ef12d08472fb52d7d197db1da3b6617d6 # v1.6.0
+    with:
+      supabase-cli-version: 3.3.0
+    secrets:
+      access_token: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      db_password: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      project_ref: ${{ secrets.SUPABASE_PROJECT_REF }}
