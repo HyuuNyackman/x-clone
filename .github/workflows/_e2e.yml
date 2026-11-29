@@ -15,7 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - uses: ./.github/actions/start-supabase
+      - uses: HyuuNyackman/agent-dev-kit/stacks/supabase/actions/start-local@a51b954ef12d08472fb52d7d197db1da3b6617d6 # v1.6.0
+        with:
+          supabase-cli-version: 3.3.0
+          url-env: EXPO_PUBLIC_SUPABASE_URL
+          key-env: EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
       - name: 接続先がローカルか確認する (ビルド前)
         run: node scripts/e2e/check-local-target.mjs env
       - run: pnpm build:web

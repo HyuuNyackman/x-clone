@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   release-summary:
-    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-release-summary.yml@99ad25f19b64fd638726428de4020b797fcf4fde # v1.5.0
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-release-summary.yml@a51b954ef12d08472fb52d7d197db1da3b6617d6 # v1.6.0
     permissions:
       contents: read
       pull-requests: write

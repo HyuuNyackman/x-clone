@@ -152,7 +152,7 @@ pnpm deploy:web            # expo export -p web → wrangler deploy
 
 ### 自動デプロイ
 
-`.github/workflows/ci.yml` が入口で、検査に成功したあと `_cloudflare-deploy.yml` を呼んで次を行う。
+`.github/workflows/ci.yml` が入口で、検査に成功したあと、agent-dev-kit の Cloudflare Workers の再利用ワークフローを呼んで次を行う。
 
 - `main` への push: 本番の URL にデプロイする(`develop` への push では、本番に出ない)
 - `develop` 向けと `main` 向けの PR: Preview を公開し、URL を PR にコメントする(PR を閉じると削除する)
@@ -186,7 +186,7 @@ supabase migration new <名前>   # supabase/migrations/ に SQL の雛形がで
 
 認証情報は、リポジトリにも会話にも書かず、GitHub Secrets にだけ置く。
 
-1. Supabase CLI を WSL に入れる([リリース](https://github.com/supabase/cli/releases)から `supabase_<バージョン>_linux_amd64.tar.gz` を取り、`supabase` を `~/.local/bin` に置く)。バージョンは `_supabase-migrate.yml` の `SUPABASE_CLI_VERSION` に合わせる。
+1. Supabase CLI を WSL に入れる([リリース](https://github.com/supabase/cli/releases)から `supabase_<バージョン>_linux_amd64.tar.gz` を取り、`supabase` を `~/.local/bin` に置く)。バージョンは `ci.yml` と `_e2e.yml` の `supabase-cli-version` に合わせる。
 2. ダッシュボードで、アクセストークンを発行する。対象のプロジェクトだけに絞った scoped token を使う。
 3. `supabase login` し、`supabase link --project-ref <ref>` でリンクする。
 4. GitHub の Secrets に `SUPABASE_ACCESS_TOKEN`、`SUPABASE_DB_PASSWORD`、`SUPABASE_PROJECT_REF` を登録する。
