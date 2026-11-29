@@ -39,6 +39,14 @@ jobs:
       issues: read
       id-token: write
 
+  # agent/ ブランチの develop 向けの PR に、自動マージを設定する。必須チェックがすべて通るとマージされる。
+  auto-merge:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-auto-merge.yml@96a0991137d532c35c8221d26798d0c74be5ab5a # v1.4.0
+    permissions:
+      contents: write
+      pull-requests: write
+
   # PR を閉じたときは check がスキップされるが、Preview の削除は行う。check が失敗したときだけ止める。
   cloudflare:
     needs: check

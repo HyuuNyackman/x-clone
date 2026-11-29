@@ -10,7 +10,7 @@ Claude のレビュー (`_claude-review.yml`、`.apm/skills/ci-code-review`、`s
 
 ## Decision
 
-- Claude のレビューと自動マージは、kit の再利用ワークフロー (`agent-claude-review.yml`、`agent-auto-merge.yml`) を呼ぶ。変更の有無を調べるアクション (`actions/changed`) も kit のものを使う。
+- Claude のレビューと自動マージは、kit の再利用ワークフロー (`agent-claude-review.yml`、`agent-auto-merge.yml`) を、どちらも `ci.yml` のジョブから呼ぶ。変更の有無を調べるアクション (`actions/changed`) も kit のものを使う。
 - 呼ぶときは、タグではなく完全なコミット SHA で固定し、版をコメントで書く。
 - レビューの手順と判定は、kit の同じコミットから取る (`job.workflow_sha`)。PR の変更で手順と判定を変えられない。これまでの「`develop` から取り出す」はやめる。
 - `commit-rules`・`pr-rules` は、kit から APM で入れる。`.apm/skills/` のコピーは消す。
