@@ -99,3 +99,4 @@ apm_modules/
 # ===== Playwright =====
 playwright-report/
 test-results/
+docs/videos/
