@@ -71,6 +71,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write # マージ後に head のブランチを消すため
     concurrency:
       group: preview-${{ github.event.pull_request.number }}
       cancel-in-progress: false
@@ -81,14 +83,32 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        # Preview がないとき (code: 10025) は成功にする。
+        # Preview がないとき (code: 10025) は成功にする。一時的な失敗に備えて 3 回まで試す。
         run: |
-          if ! out=$(pnpm exec wrangler preview delete --name "pr-${{ github.event.pull_request.number }}" --skip-confirmation 2>&1); then
+          for i in 1 2 3; do
+            if out=$(pnpm exec wrangler preview delete --name "pr-${{ github.event.pull_request.number }}" --skip-confirmation 2>&1); then
+              echo "$out"; exit 0
+            fi
             echo "$out"
-            echo "$out" | grep -q 'code: 10025' || exit 1
-            echo "Preview がないので、何もしない"
+            if echo "$out" | grep -q 'code: 10025'; then echo "Preview がないので、何もしない"; exit 0; fi
+            sleep $((i * 10))
+          done
+          exit 1
+      # Preview を消せたときだけ、マージした PR のブランチを消す。消せなければブランチが残るので、気づける。
+      # GitHub の「マージ後にブランチを自動で消す」は切っておく (先に消えても、ここは成功にする)。
+      - name: Delete merged branch
+        if: github.event.pull_request.merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          case "$HEAD_REF" in develop|main) echo "消さない: $HEAD_REF"; exit 0 ;; esac
+          if out=$(gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$HEAD_REF" 2>&1); then
+            echo "消した: $HEAD_REF"
+          elif echo "$out" | grep -q 'Reference does not exist'; then
+            echo "もう消えている: $HEAD_REF"
           else
-            echo "$out"
+            echo "$out"; exit 1
           fi
 
   deploy:

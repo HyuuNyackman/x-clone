@@ -54,7 +54,7 @@ jobs:
     uses: ./.github/workflows/_cloudflare-deploy.yml
     secrets: inherit
     permissions:
-      contents: read
+      contents: write # cleanup が、マージした PR のブランチを消すため
       pull-requests: write
 
   supabase:
